@@ -1,0 +1,13 @@
+data/
+tests/
+__pycache__/
+**/__pycache__/
+*.pyc
+.git
+*.md
+docker-compose*.yml
+updates/
+tools/
+.env
+.env.*
+*.zip

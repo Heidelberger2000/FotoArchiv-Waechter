@@ -1,0 +1,23 @@
+# Lokal konfigurierte Zugangsdaten und Pfade
+.env
+.env.*
+!.env.example
+# Laufzeitdaten: Fotos, DB, Logs, Initialpasswort, Sockets und Updates
+data/*
+!data/README.txt
+updates/
+# Private Signierschlüssel niemals committen
+*.pem
+!update_public.pem
+*.key
+*.p12
+*.pfx
+# Bibliotheken, Cache, lokale Artefakte
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.sqlite*
+*.log
+*.zip
+.DS_Store

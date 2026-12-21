@@ -1,0 +1,36 @@
+services:
+  fotoarchiv:
+    build: .
+    image: fotoarchiv-waechter-neu:1.0
+    container_name: fotoarchiv-waechter-neu-v10
+    restart: unless-stopped
+    tty: false
+    stdin_open: false
+    ports:
+      - "${FOTO_BIND_IP:?NAS-LAN-IP in .env setzen}:5810:8080"
+    environment:
+      TZ: Europe/Berlin
+      PHOTO_ROOT: /photos
+      DATA_ROOT: /data
+    volumes:
+      - ${FOTO_HOME_ROOT:?NAS-Home-Pfad in .env setzen}/Photos:/photos:ro
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 8g
+    cpu_period: 100000
+    cpu_quota: 250000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=5).read()"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
