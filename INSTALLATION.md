@@ -50,12 +50,19 @@ Falls DSM leer bleibt, mit berechtigtem administrativem SSH-Zugang folgende Diag
 
 ```bash
 sudo docker logs --tail 100 fotoarchiv-waechter-neu-v10
+sudo docker info --format '{{.LoggingDriver}}'
 sudo docker inspect --format '{{.HostConfig.LogConfig.Type}}' fotoarchiv-waechter-neu-v10
 ```
 
-Der zweite Befehl sollte `json-file` anzeigen. Wenn Docker die Testreferenz ausgibt, aber DSM keine Meldung zeigt, liegt das Problem sehr wahrscheinlich in der DSM-Anzeige bzw. deren Anbindung. Sind auch Docker-Ausgaben leer, tatsächlich verwendeten Container, Zustand und Logtreiber prüfen; ein alter Container muss durch einen neuen aus dieser Release-Konfiguration ersetzt werden. Die eigene Protokollansicht bleibt eine separate Diagnosequelle.
+Der zweite und der dritte Befehl sollten denselben Logtreiber zeigen. Synology verwendet auf vielen DSM-Systemen den eigenen Treiber `db`; ein explizit gesetzter `json-file`-Treiber kann dort die Anzeige im Container Manager verhindern. Deshalb enthält diese Korrektur **keinen logging-Block** in den Compose-Dateien. Der NAS-Standard wird geerbt. Nicht die globale Docker-Konfiguration ändern.
 
-Die Anwendung schreibt unter `data/protokoll/web.log` und (nur beim optionalen Dienst) `data/protokoll/quarantaene.log`. Pro Dienst werden 1 MiB pro Datei und drei Sicherungsdateien vorgehalten. Docker rotiert separat bei 10 MiB × 3. Die geschützte Anwendungsansicht zeigt die letzten 100, 300 oder 1000 Zeilen; der Download enthält die aktuelle Logdatei, ältere Rotationen bleiben im Datenordner. Die Anwendung protokolliert regulär keine Passwörter oder Fotopfade. Nicht alle Docker-/Python-Systemmeldungen sind Teil des Anwendungsprotokolls. Rechte (0700 für den Ordner, 0600 für Dateien) nicht für alle Benutzer öffnen.
+### Bestehendes Projekt aktualisieren
+
+Vorher einen laufenden Scan beenden, das Projekt stoppen und den Datenordner sichern. Alte Docker-Protokolle bei Bedarf vorher exportieren (sie können beim Neuerstellen verloren gehen). Bei einem vorhandenen Projekt nur den/die `logging:`-Block/Blöcke aus der tatsächlich verwendeten YAML entfernen (oder die passende korrigierte YAML übernehmen), alle lokalen Mounts und die lokale .env-Datei unverändert lassen. Container Manager → Projekt → bestehendes Projekt → Details → YAML-Konfiguration: Änderungen speichern und bereitstellen. Container im bestehenden Projekt aktualisieren/neu erstellen; ein bloßer Neustart ändert den Logtreiber nicht. Nicht die Projektaktion Löschen verwenden. Keine Datenordner, Volumes oder Bilder löschen. Alternativ per SSH aus dem Projektordner mit demselben Projektnamen und derselben Konfigurationsdatei wie bisher: `sudo docker compose up -d --force-recreate` (bei separater Quarantäne-Datei entsprechend `-f docker-compose.quarantine.yml` verwenden; bei älterem DSM ggf. `docker-compose` statt `docker compose`).
+
+Wenn die Protokollansicht trotz identischer Treiber leer bleibt: Testreferenz aus dem Anwendungsprotokoll mit `docker logs` vergleichen und DSM-Version, beide Treiber sowie das Ergebnis festhalten. Der Logtreiber-Fix ist eine plausible Ursache, aber nicht auf dem Zielgerät bestätigt.
+
+Die Anwendung schreibt unter `data/protokoll/web.log` und (nur beim optionalen Dienst) `data/protokoll/quarantaene.log`. Pro Dienst werden 1 MiB pro Datei und drei Sicherungsdateien vorgehalten. Containerprotokolle folgen den Logtreiber- und Aufbewahrungseinstellungen der NAS; die Anwendung erzwingt keine Docker-Rotation. Die geschützte Anwendungsansicht zeigt die letzten 100, 300 oder 1000 Zeilen; der Download enthält die aktuelle Logdatei, ältere Rotationen bleiben im Datenordner. Die Anwendung protokolliert regulär keine Passwörter oder Fotopfade. Nicht alle Docker-/Python-Systemmeldungen sind Teil des Anwendungsprotokolls. Rechte (0700 für den Ordner, 0600 für Dateien) nicht für alle Benutzer öffnen.
 
 ## 5. Optional: Quarantänedienst bewusst aktivieren
 

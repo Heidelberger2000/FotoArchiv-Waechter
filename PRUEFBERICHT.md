@@ -43,3 +43,9 @@ Die Regressionstests decken außerdem Benutzerverwaltung, Bildanalyse, Scan-Ziel
 ## Öffentliche GitHub-Fassung
 
 Persönliche NAS-Pfade und LAN-IP wurden entfernt. Die Compose-Dateien verwenden nun die in .env gesetzten Werte. Der öffentliche Prüf-/Signatur-Schlüssel ist enthalten; der private Schlüssel nicht.
+
+## Nachprüfung: Synology-Protokollkonfiguration
+
+- Beide korrigierten Compose-Dateien wurden erneut mit PyYAML geparst. Ein struktureller Vergleich mit den ursprünglichen Dateien bestätigt: ausschließlich die logging-Blöcke wurden entfernt. Alle CPU-/RAM-Grenzen, Ports, Mounts, Sicherheitseinstellungen, Dienstnamen und Healthchecks bleiben unverändert.
+- Die Anwendung und ihre 38 Tests bleiben unverändert. Die Protokollrotation der Anwendung besteht weiter.
+- DSM und Docker waren nicht im Prüfkontext verfügbar; Vererbung des tatsächlichen NAS-Logtreibers und Darstellung in DSM sind vor Ort zu bestätigen.

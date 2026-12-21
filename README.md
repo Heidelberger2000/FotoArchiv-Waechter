@@ -17,7 +17,7 @@ Source-Release für Synology DS1618+ · DSM 7 · Container Manager
 ## Neu in Version 1.0
 
 - Eigenständige neue Release-Linie, kein Update auf V3.x. Neue Container- und Image-Namen.
-- Synology-Protokoll: unbuffered Python, expliziter json-file-Treiber, eigene Start-/Testmeldungen für STDOUT und STDERR sowie Lebenszeichen alle 60 Sekunden.
+- Synology-Protokoll: unbuffered Python, Standard-Logtreiber des Container Managers (bei vielen Synology-Systemen db), eigene Start-/Testmeldungen für STDOUT und STDERR sowie Lebenszeichen alle 60 Sekunden.
 - Unabhängige, private Protokolldateien mit Rotation und Administratoransicht unter Einstellungen → Protokoll; Filter, Download und Testmeldung.
 - Ganzzahlige CPU-Grenzen (CPU-Periode/Quote statt cpus: 2.5).
 
@@ -27,13 +27,13 @@ Source-Release für Synology DS1618+ · DSM 7 · Container Manager
 - Individuelles Initialpasswort, das nach der Änderung entfernt wird; erzwungener Passwortwechsel und getrennte Anmeldeversuchslimits.
 - Sichtbare Scanordner und eindeutige Auswahl: ganzes Archiv oder ausgewählte Unterordner.
 - Abgesicherter Fallback bei defekten Update-Zeigern, neue ABI 100 für zukünftige signierte Updates.
-- Healthchecks, begrenzte Containerlogs, reduzierte Start-Capabilities und Standardkonfiguration ohne Schreibdienst.
+- Healthchecks, rotierende Anwendungslogs, reduzierte Start-Capabilities und Standardkonfiguration ohne Schreibdienst.
 - Überarbeitetes responsives Dashboard, einklappbare Navigation, größere Fotos, direkter Vergleich, Hell-/Dunkelmodus, klare Aktionszustände.
 - Bestehende SHA-256-, Ähnlichkeits-, BRISQUE-, EXIF-, WhatsApp-, Benutzerverwaltungs- und CSV-Funktionen bleiben erhalten.
 
 ## Protokoll prüfen
 
-Als Administrator in Einstellungen → Protokoll die Testmeldung senden. Die Referenz unter Container Manager → Container → Details → Protokoll des Containers `fotoarchiv-waechter-neu-v10` suchen. Falls DSM weiterhin leer bleibt, kann die Anwendung ihre eigene Logdatei anzeigen. Diagnose mit Docker-CLI siehe INSTALLATION.md. Die DSM-Oberfläche selbst wurde nicht auf der NAS getestet.
+Als Administrator in Einstellungen → Protokoll die Testmeldung senden. Die Referenz unter Container Manager → Container → Details → Protokoll des Containers `fotoarchiv-waechter-neu-v10` suchen. Falls DSM weiterhin leer bleibt, prüfe, ob der Container den Standard-Logtreiber des Synology-Daemons verwendet. Ältere Fassungen erzwangen json-file; bei Synology kann dies die DSM-Protokollanzeige verhindern. Die korrigierten Compose-Dateien überschreiben den Logtreiber nicht. Bestehende Container müssen nach der Änderung neu erstellt werden, nicht nur neu gestartet. Die Anwendung zeigt unabhängig davon ihre eigene Logdatei an. Diagnose mit Docker-CLI siehe INSTALLATION.md. Die DSM-Oberfläche selbst wurde nicht auf der NAS getestet.
 
 ## Grenzen
 
