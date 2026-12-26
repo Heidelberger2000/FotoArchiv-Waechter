@@ -3,6 +3,8 @@
 © 2026 · 26.12.2026  
 Synology DS1618+ / DSM 7 · Container Manager · lokale Weboberfläche
 
+**Neu hier? [Installation auf der Synology – Schritt für Schritt](ANLEITUNG-SYNOLOGY.md)**
+
 ## Funktionen
 
 - Ein Docker-Container, zwei unprivilegierte Prozesse, eine Weboberfläche im Stil von Synology Photos.

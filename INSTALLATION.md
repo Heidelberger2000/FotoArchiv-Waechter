@@ -2,6 +2,16 @@
 
 © 2026 · 26.12.2026
 
+## Schnellinstallation mit fertigem Image
+
+Ohne ZIP und ohne Build. Die NAS lädt das Image selbst herunter.
+
+1. In der File Station einen Projektordner anlegen, zum Beispiel `docker/fotoarchiv-waechter`, und darin den Ordner `data`.
+2. Container Manager → Projekt → Erstellen → Projektordner wählen → Quelle „docker-compose.yml erstellen“.
+3. Den Inhalt von [docker-compose.synology.yml](docker-compose.synology.yml) einfügen, Pfade und NAS-IP anpassen, Projekt starten.
+
+Neue Version: die Versionsnummer in der Zeile `image:` ändern und das Projekt neu erstellen. Der Ordner `data` bleibt erhalten.
+
 ## 1. Vorbereitung und sichere Übernahme
 
 - DS1618+ / DSM 7 / Container Manager; NAS-LAN-IP 192.168.1.100, Port 5810.
