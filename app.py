@@ -27,7 +27,7 @@ import update_manager
 import protocol
 
 STATIC=Path(__file__).parent/"static"
-APP_VERSION=os.environ.get("FOTO_ACTIVE_VERSION","1.0")
+APP_VERSION=os.environ.get("FOTO_ACTIVE_VERSION","2.0")
 LOG=logging.getLogger("fotoarchiv.web")
 SCAN_LOG_INTERVAL=30.0
 HEARTBEAT_INTERVAL=60.0
@@ -75,7 +75,7 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
     root=Path(root or os.environ.get("PHOTO_ROOT","/photos"))
     data=Path(data or os.environ.get("DATA_ROOT","/data"))
     # Explicit password/allow_moves arguments are available only for local tests;
-    # deployed containers generate a unique initial credential and use the persisted mode.
+    # deployed containers start with admin/admin (change enforced) and use the persisted mode.
     local_test=password is not None
     quarantine=Path(quarantine) if quarantine else None
     data.mkdir(parents=True,exist_ok=True)
@@ -85,10 +85,12 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
                           password if local_test else None,not local_test)
     if not local_test:
         with connect(db) as c:
-            if meta(c,"neustart_1_0_initialized")!="1":
+            if meta(c,"single_1_1_initialized")!="1":
                 set_meta(c,"mode","readonly")
                 set_meta(c,"ready","0")
-                set_meta(c,"neustart_1_0_initialized","1")
+                set_meta(c,"single_1_1_initialized","1")
+            elif os.environ.get("FOTO_SINGLE_CONTAINER")=="1":
+                set_meta(c,"mode","readonly")
     if local_test and allow_moves is not None:
         with connect(db) as c: set_meta(c,"mode","quarantine" if allow_moves else "readonly")
     if local_test and quarantine: recover_pending(db,root,quarantine)
@@ -423,6 +425,13 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
         try:
             if opts.mode=="quarantine": worker("prepare")
             with connect(db) as c: set_meta(c,"mode",opts.mode)
+            if opts.mode=="quarantine":
+                try:
+                    worker("status")
+                except (OSError,ValueError,RuntimeError):
+                    # A worker may have died between prepare and the committed mode.
+                    with connect(db) as c: set_meta(c,"mode","readonly")
+                    raise RuntimeError("Quarantänedienst nicht bereit; Nur-Lese-Modus bleibt aktiv.") from None
             LOG.info("Betriebsmodus geändert: %s.",opts.mode)
             return {"ok":True,"mode":opts.mode}
         except (OSError,ValueError,RuntimeError) as e:
@@ -642,18 +651,36 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
             return {"total":total,"generation":meta(c,"generation"),"items":items}
 
     @app.get("/api/groups")
-    def groups(kind:str="exact",q:str="",page:int=Query(1,ge=1),limit:int=Query(8,ge=1,le=20)):
+    def groups(kind:str="exact",q:str="",page:int=Query(1,ge=1),limit:int=Query(8,ge=1,le=20),ext:str=Query("",max_length=16)):
         if kind not in ("exact","similar"): raise HTTPException(400,"Unbekannte Gruppe.")
         with connect(db) as c:
             ready(c)
             where=LIVE
             params=[kind]
+            extensions=[]
+            if kind=="exact":
+                # Options come from every current, live exact group, not just this page.
+                # Path.suffix ignores dots in directory names. SQL values are bound.
+                c.create_function("foto_ext",1,lambda path:Path(path).suffix.lower(),deterministic=True)
+                extensions=[r[0] for r in c.execute("""SELECT DISTINCT foto_ext(f.path) AS ext
+                    FROM groups g JOIN members m ON m.group_id=g.id
+                    JOIN files f ON f.id=m.file_id WHERE """+LIVE+
+                    " AND f.present=1 AND foto_ext(f.path)<>'' ORDER BY ext",("exact",))]
+                if ext:
+                    ext=ext.lower()
+                    if not ext.startswith(".") or ext not in extensions:
+                        # Stale selections simply yield an empty result; never reinterpret as all files.
+                        return {"total":0,"groups":[],"extensions":extensions}
+                    where+=" AND EXISTS(SELECT 1 FROM members em JOIN files ef ON ef.id=em.file_id WHERE em.group_id=g.id AND ef.present=1 AND foto_ext(ef.path)=?)"
+                    params.append(ext)
+            elif ext:
+                raise HTTPException(400,"Dateiendungsfilter nur bei identischen Dateien.")
             if q:
                 where+=" AND EXISTS(SELECT 1 FROM members m JOIN files f ON f.id=m.file_id WHERE m.group_id=g.id AND f.present=1 AND instr(lower(f.path),lower(?))>0)"
                 params.append(q[:300])
             total=c.execute("SELECT COUNT(*) FROM groups g WHERE "+where,params).fetchone()[0]
             result=c.execute("SELECT g.* FROM groups g WHERE "+where+" ORDER BY g.saving DESC,g.total DESC,g.id LIMIT ? OFFSET ?",params+[limit,(page-1)*limit]).fetchall()
-            return {"total":total,"groups":[group_data(c,g) for g in result]}
+            return {"total":total,"groups":[group_data(c,g) for g in result],"extensions":extensions}
     @app.get("/api/groups/{group_id}")
     def detail(group_id:int,offset:int=Query(0,ge=0),generation:str|None=None):
         with connect(db) as c:
@@ -753,6 +780,11 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
         try:
             result=worker("move",group_id=opts.group_id,file_id=opts.file_id,generation=opts.generation)
             LOG.info("Quarantäneverschiebung erfolgreich.")
+            # Jede Verschiebung erzeugt eine neue Generation. Sie wird noch unter der Vorgangssperre
+            # gelesen, damit eine Mehrfachauswahl verkettet fortfahren kann, ohne fremde Änderungen zu übergehen.
+            try:
+                with connect(db) as c: result={**result,"generation":meta(c,"generation")}
+            except sqlite3.Error: pass
             return result
         except (ValueError,OSError,RuntimeError) as e:
             LOG.warning("Quarantäneverschiebung abgelehnt/fehlgeschlagen; Fehlerklasse=%s.",type(e).__name__)

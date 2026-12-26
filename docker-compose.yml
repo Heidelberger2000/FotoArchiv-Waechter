@@ -1,19 +1,24 @@
+# FotoArchiv Wächter 2.0: ein Container, zwei unprivilegierte Prozesse.
 services:
   fotoarchiv:
     build: .
-    image: fotoarchiv-waechter-neu:1.0
-    container_name: fotoarchiv-waechter-neu-v10
+    image: fotoarchiv-waechter:2.0
+    container_name: fotoarchiv-waechter
     restart: unless-stopped
+    stop_grace_period: 60s
     tty: false
     stdin_open: false
     ports:
-      - "${FOTO_BIND_IP:?NAS-LAN-IP in .env setzen}:5810:8080"
+      - "${FOTO_BIND_IP:-192.168.1.100}:5810:8080"
     environment:
       TZ: Europe/Berlin
       PHOTO_ROOT: /photos
       DATA_ROOT: /data
     volumes:
-      - ${FOTO_HOME_ROOT:?NAS-Home-Pfad in .env setzen}/Photos:/photos:ro
+      - /volume1/homes/DEIN_BENUTZER/Photos:/photos:ro
+      # Gated path: inaccessible to the web process; only worker has group 60000.
+      # Same DSM home as Photos + existing external quarantine, required for atomare renames.
+      - /volume1/homes/DEIN_BENUTZER:/quarantine-private/homearchive:rw
       - ./data:/data
     read_only: true
     tmpfs:
@@ -30,5 +35,5 @@ services:
       interval: 30s
       timeout: 8s
       retries: 3
-      start_period: 30s
-    # Kein eigener Logtreiber: Standard des Synology Container Managers erben.
+      start_period: 90s
+    # Kein eigener Logtreiber: Synology-Standard erben.

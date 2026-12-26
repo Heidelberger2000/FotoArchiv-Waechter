@@ -1,6 +1,6 @@
-# Bedienung – FotoArchiv Wächter 1.0 (Neuauflage)
+# Bedienung – FotoArchiv Wächter 2.0
 
-Entwicklung: Heidelberger2000 · © 2026 · Release 21.12.2026
+© 2026 · Release 26.12.2026
 
 ## Benutzer und Rechte
 
@@ -21,7 +21,7 @@ Einstellungen → Scanordner → Ordner öffnen → „Diesen Ordner auswählen�
 
 ## Ergebnisse und Auswertung
 
-- **Identisch**: exakt gleiche Bytes (SHA-256); Dateiname und Ordner können verschieden sein. Dateitypen inkl. RAW und Video werden bytegenau verglichen.
+- **Identisch**: exakt gleiche Bytes (SHA-256); Dateiname und Ordner können verschieden sein. Dateitypen inkl. RAW und Video werden bytegenau verglichen. Das Dropdown zeigt vorhandene Endungen der aktuellen Duplikatgruppen. Gruppe und Behalten-Vorschlag bleiben vollständig sichtbar, auch bei gemischten Endungen. Suche und Filter wirken über alle Seiten.
 - **Ähnliche Fotos**: perceptual Hashes, Kandidaten müssen manuell geprüft werden. Keine automatische Löschung. Streng/ausgewogen/großzügig regelt die Hashdistanz.
 - **Bildqualität**: trainiertes BRISQUE-Modell (technische Qualität, kein ästhetisches Urteil). Unschärfe-Hinweise aus Kantenschärfe, Belichtung und Textur; absichtliches Bokeh, glatte Motive oder Bewegung können zu Fehlbewertungen führen.
 - **Original/WhatsApp**: Dateiname, Pfad, EXIF, Auflösung und Qualitätsmerkmale liefern Hinweise; tatsächliche Herkunft kann nicht bewiesen werden. Fehlendes EXIF bedeutet nicht automatisch Kopie.
@@ -32,7 +32,7 @@ Einstellungen → Scanordner → Ordner öffnen → „Diesen Ordner auswählen�
 
 ## Warnung und Quarantäne
 
-Der erste Start ist im Nur-Lese-Modus. Die Standard-Docker-Konfiguration enthält keinen Quarantänedienst. Für die zusätzliche Opt-in-Konfiguration siehe INSTALLATION.md. Der Wechsel zu beiden Modi erfordert die erneute Passworteingabe des Administrators. Quarantäne ist nur nach ausdrücklich bestätigtem Backup und Datenverlustwarnung aktiv. Jede einzelne Datei wird erst nach Bestätigung atomar in den separaten Quarantäneordner verschoben (nie überschrieben oder endgültig gelöscht). Wiederherstellung über Quarantäne → Wiederherstellen. Der ursprüngliche Ordner muss noch existieren, eine vorhandene Datei wird nicht überschrieben; danach neu scannen. Originalpfade werden protokolliert. Im Fall eines Abbruchs das Journal prüfen. Kein Ersatz für externes Backup.
+Jeder Containerstart ist im Nur-Lese-Modus. Beide Dienste laufen in einem Container; der Quarantänemodus wird direkt in den Einstellungen aktiviert oder deaktiviert. Der zusätzliche Schreibmount liegt hinter einer Gruppensperre. Siehe INSTALLATION.md zu Sicherheitsgrenzen. Der Wechsel zu beiden Modi erfordert die erneute Passworteingabe des Administrators. Quarantäne ist nur nach ausdrücklich bestätigtem Backup und Datenverlustwarnung aktiv. Dateien werden erst nach Bestätigung atomar in den separaten Quarantäneordner verschoben (nie überschrieben oder endgültig gelöscht). Für mehrere Dateien zugleich die Kästchen auf den Fotos markieren (oder „Angezeigte auswählen“ je Gruppe bzw. „Alle angezeigten auswählen“ bei identischen Dateien) und unten „In Quarantäne verschieben“ wählen. Die Auswahl bleibt beim Blättern und Suchen erhalten; vor dem Verschieben werden alle gewählten Pfade angezeigt. Die Dateien werden nacheinander einzeln geprüft; nicht verschobene werden mit Grund aufgelistet. Wiederherstellung über Quarantäne → Wiederherstellen. Der ursprüngliche Ordner muss noch existieren, eine vorhandene Datei wird nicht überschrieben; danach neu scannen. Originalpfade werden protokolliert. Im Fall eines Abbruchs das Journal prüfen. Kein Ersatz für externes Backup.
 
 ## Protokoll
 

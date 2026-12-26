@@ -67,28 +67,21 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(result.status_code,200,result.text)
         self.assertFalse((self.root/actual["path"]).exists())
         self.assertNotEqual(c.get("/api/status").json()["generation"],new["generation"])
-    def test_random_initial_password_and_cleanup(self):
+    def test_default_initial_password_requires_change(self):
         c=self.client(production=True)
-        path=self.data/accounts.BOOTSTRAP_FILE
-        secret=path.read_text().strip()
-        self.assertGreaterEqual(len(secret),24)
-        self.assertEqual(stat.S_IMODE(path.stat().st_mode),0o600)
-        self.assertEqual(self.login(c,"admin","admin").status_code,401)
-        self.assertTrue(self.login(c,"admin",secret).json()["must_change"])
+        self.assertFalse((self.data/accounts.BOOTSTRAP_FILE).exists())
+        self.assertTrue(self.login(c,"admin","admin").json()["must_change"])
         self.assertEqual(c.get("/api/status").status_code,403)
-        self.assertEqual(c.post("/api/password",headers=H,json={"current":secret,"new":PASSWORD}).status_code,200)
-        self.assertFalse(path.exists())
+        self.assertEqual(c.post("/api/password",headers=H,json={"current":"admin","new":PASSWORD}).status_code,200)
         self.assertEqual(c.get("/api/status").json()["mode"],"readonly")
-        self.assertEqual(self.login(c,"admin",secret).status_code,401)
-    def test_legacy_default_rotated_and_old_results_invalidated(self):
+        self.assertEqual(self.login(c,"admin","admin").status_code,401)
+    def test_unclaimed_default_kept_and_old_results_invalidated(self):
         db=self.data/"index.sqlite3";init_db(db)
         accounts.init_accounts(db,"admin","admin",True)
         with connect(db) as c:
             set_meta(c,"ready","1");set_meta(c,"mode","quarantine")
         client=self.client(production=True)
-        secret=(self.data/accounts.BOOTSTRAP_FILE).read_text().strip()
-        self.assertEqual(self.login(client,"admin","admin").status_code,401)
-        self.assertTrue(self.login(client,"admin",secret).json()["must_change"])
+        self.assertTrue(self.login(client,"admin","admin").json()["must_change"])
         with connect(db) as c:
             self.assertEqual(meta(c,"ready"),"0");self.assertEqual(meta(c,"mode"),"readonly")
     def test_root_and_subfolder_conflict(self):
@@ -102,10 +95,10 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(c.get("/api/status").json()["scan_targets"],["Urlaub"])
     def test_corrupted_and_old_pointer_fallback(self):
         for pointer in ("{",json.dumps({"active":"0.9","previous":"0.8"}), "[]"):
-            (self.data/"active-release-neu-v1.json").write_text(pointer)
-            self.assertEqual(update_manager.select(self.data)[1],"1.0")
-            self.assertEqual(update_manager.pointer(self.data)["active"],"1.0")
-        self.assertEqual(len(list(self.data.glob("active-release-neu-v1.archived-*.json"))),3)
+            (self.data/"active-release.json").write_text(pointer)
+            self.assertEqual(update_manager.select(self.data)[1],"2.0")
+            self.assertEqual(update_manager.pointer(self.data)["active"],"2.0")
+        self.assertEqual(len(list(self.data.glob("active-release.archived-*.json"))),3)
     def test_login_limit_is_per_account(self):
         c=self.client();self.login(c,"foto",PASSWORD)
         self.assertEqual(c.post("/api/admin/users",headers=H,json={"username":"other","password":"other-test-password","role":"viewer"}).status_code,200)
@@ -119,7 +112,7 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(c.get("/api/status").status_code,401)
         self.assertEqual(dispatch(self.data/"index.sqlite3",self.root,self.q,{"action":"ping"}),{"ok":True})
         from quarantine_service import SOCKET_NAME
-        self.assertEqual(SOCKET_NAME,"quarantine-neu-v10.sock")
+        self.assertEqual(SOCKET_NAME,"quarantine.sock")
         self.root.rename(self.base/"Photos-away")
         self.assertEqual(c.get("/healthz").status_code,503)
 

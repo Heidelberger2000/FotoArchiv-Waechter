@@ -18,9 +18,9 @@ def abort(message):
 def main():
     configure_logging()
     worker_mode=len(sys.argv)>1 and sys.argv[1]=="quarantine"
-    LOG.info("FotoArchiv Wächter 1.0: START (STDOUT); Dienst=%s",
+    LOG.info("FotoArchiv Wächter 2.0: START (STDOUT); Dienst=%s",
              "Quarantäne" if worker_mode else "Web/Scan")
-    print("FotoArchiv Wächter 1.0: START (STDERR).",file=sys.stderr,flush=True)
+    print("FotoArchiv Wächter 2.0: START (STDERR).",file=sys.stderr,flush=True)
     root=Path(os.environ.get("PHOTO_ROOT","/photos"))
     data=Path(os.environ.get("DATA_ROOT","/data"))
     # The worker may not traverse a private DSM home before dropping privileges.
@@ -42,18 +42,27 @@ def main():
         os.setuid(uid)
     if os.getuid()!=uid or os.getgid()!=gid:
         abort("Falsche Benutzerkennung für Fotoarchiv.")
+    run_service(worker_mode,root,data,Path(os.environ["QUARANTINE_ROOT"]) if worker_mode else None)
+
+def run_service(worker_mode,root,data,quarantine=None,before_web_start=None,on_worker_ready=None,channel=None):
+    """Run one already-unprivileged service. Supervisor controls the identity and gate."""
+    configure_logging()
     os.umask(0o077)
     data.chmod(0o700)
     from protocol import enable_file_logging
     enable_file_logging(data,"quarantine" if worker_mode else "web")
-    LOG.info("FotoArchiv Wächter 1.0: Initialisierung.")
+    LOG.info("FotoArchiv Wächter 2.0: Initialisierung.")
     if not root.is_dir() or not os.access(root,os.R_OK|os.X_OK):
         abort("Fotoordner ist nicht lesbar. Bitte DSM-Rechte oder RUN_UID/RUN_GID prüfen.")
     LOG.info("FotoArchiv läuft als UID=%s, GID=%s (kein root); Fotoordner erreichbar.",os.getuid(),os.getgid())
     if worker_mode:
-        from quarantine_service import serve
-        serve(data,root,Path(os.environ["QUARANTINE_ROOT"]))
+        from quarantine_service import serve,serve_channel
+        if channel is not None:serve_channel(data,root,quarantine,channel,on_ready=on_worker_ready)
+        else:serve(data,root,quarantine,on_ready=on_worker_ready)
         return
+    if channel is not None:
+        from quarantine_service import configure_channel
+        configure_channel(channel)
     from update_manager import select, BASE_VERSION
     release,version=select(data)
     LOG.info("Aktive Version=%s; Anwendung wird initialisiert.",version)
@@ -64,7 +73,7 @@ def main():
     # Fall back to the built-in version if an update cannot even import its application.
     try:
         import app
-        application=app.create_app()
+        application=app.create_app(root=root,data=data)
     except Exception:
         if version==BASE_VERSION: raise
         from update_manager import rollback
@@ -73,6 +82,7 @@ def main():
             from update_manager import write_pointer
             write_pointer(data,{"active":BASE_VERSION,"previous":None})
         abort("Update-Start fehlgeschlagen; vorherige Version wird neu gestartet.")
+    if before_web_start is not None:before_web_start()
     import uvicorn
     LOG.info("Webdienst startet auf Container-Port 8080.")
     uvicorn.run(application,host="0.0.0.0",port=8080,workers=1,proxy_headers=False,access_log=False)

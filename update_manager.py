@@ -13,8 +13,8 @@ from pathlib import Path
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from cryptography.exceptions import InvalidSignature
 
-BASE_VERSION="1.0"
-ABI=100
+BASE_VERSION="2.0"
+ABI=200
 MAX_BYTES=12*1024*1024
 BASE=Path(__file__).resolve().parent
 PUBLIC_KEY=BASE/"update_public.pem"
@@ -38,7 +38,7 @@ def verify_manifest(raw,sig,public_key=PUBLIC_KEY):
     return m
 
 def pointer(data):
-    p=data/"active-release-neu-v1.json"
+    p=data/"active-release.json"
     if not p.exists(): return {"active":BASE_VERSION,"previous":None}
     if p.is_symlink() or p.stat().st_size>8192: raise ValueError("Ungültiger Update-Zeiger.")
     r=json.loads(p.read_bytes())
@@ -48,16 +48,16 @@ def pointer(data):
     return r
 
 def write_pointer(data,r):
-    p=data/"active-release-neu-v1.json.tmp"
+    p=data/"active-release.json.tmp"
     with p.open("w") as f:
         json.dump(r,f);f.flush();os.fsync(f.fileno())
-    p.replace(data/"active-release-neu-v1.json")
+    p.replace(data/"active-release.json")
 
 def verified_release(data,v,public_key=PUBLIC_KEY):
     version_tuple(v)
     if v==BASE_VERSION: return BASE
     if version_tuple(v)<version_tuple(BASE_VERSION): raise ValueError("Update älter als Containerbasis.")
-    d=data/"releases-neu-v1"/v
+    d=data/"releases"/v
     if d.is_symlink() or not d.is_dir() or d.parent.is_symlink():
         raise ValueError("Ungültiges Update-Verzeichnis.")
     allowed=FILES|{"manifest.json","manifest.sig"}
@@ -97,7 +97,7 @@ def install(data,content,public_key=PUBLIC_KEY):
             p=pointer(data);v=m["version"]
             if version_tuple(v)<=version_tuple(p["active"]):
                 raise ValueError("Update muss neuer als die aktive Version sein.")
-            releases=data/"releases-neu-v1";releases.mkdir(exist_ok=True)
+            releases=data/"releases";releases.mkdir(exist_ok=True)
             dest=releases/v
             if dest.exists():
                 verified_release(data,v,public_key)
@@ -134,9 +134,9 @@ def select(data):
             raise ValueError("Frühere Containerbasis: Update-Zeiger wird archiviert.")
     except (OSError,ValueError,TypeError,KeyError) as e:
         print("Update-Zeiger ungültig oder veraltet; Basis wird aktiviert:",e,flush=True)
-        old=data/"active-release-neu-v1.json"
+        old=data/"active-release.json"
         if old.exists() or old.is_symlink():
-            old.rename(data/("active-release-neu-v1.archived-"+uuid.uuid4().hex+".json"))
+            old.rename(data/("active-release.archived-"+uuid.uuid4().hex+".json"))
         write_pointer(data,{"active":BASE_VERSION,"previous":None})
         return BASE,BASE_VERSION
     try: return verified_release(data,p["active"]),p["active"]

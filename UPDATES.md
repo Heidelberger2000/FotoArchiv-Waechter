@@ -1,15 +1,18 @@
-# Software-Updates in der Weboberfläche – 1.0 (Neuauflage)
+# Software-Updates in der Weboberfläche
 
-Die neue Containerbasis hat **ABI 100** und verlangt Anwendungsupdates, die ausdrücklich für die neue Release-Linie ab 1.0 entwickelt und mit dem vorhandenen vertrauenswürdigen Ed25519-Schlüssel signiert sind. V3.x-Webupdates können nicht auf 1.0 (Neuauflage) installiert werden. Auch das vollständige 1.0-Installations-ZIP ist kein Webupdate.
+Die Containerbasis 2.0 hat **ABI 200**. Sie nimmt nur Updates an, die für diese ABI gebaut, mit dem zum Image gehörenden Ed25519-Schlüssel signiert und neuer als die aktive Version sind.
 
-1. Vor dem Update einen laufenden Scan beenden, data-Ordner bei gestopptem Projekt sichern und wieder starten.
-2. Administrator → Einstellungen → Software-Updates → kompatibles signiertes ZIP auswählen und bestätigen.
-3. Signatur, exakte Dateiliste, Dateigrößen, SHA-256 und Python-Syntax werden geprüft. Der Webcontainer startet anschließend neu; erneut anmelden.
-4. Version und Ergebnisansichten prüfen. Bei Problemen die vorherige kompatible Version wieder aktivieren. Defekte oder veraltete Update-Zeiger der neuen Release-Linie werden beim Start archiviert, sofern der Datenordner schreibbar ist; die eingebaute Basis ist der sichere Rückfall.
-5. Ein Software-Rollback setzt keinen Fotovorgang zurück. Die Foto- und Quarantänejournale separat sichern.
+## Update einspielen
 
-Dateien der Docker-Basis, Bibliotheken, Quarantänedienst und Update-Manager selbst müssen weiterhin mittels eines neuen Container-Builds aktualisiert werden. Der Webdienst hat keinen Docker-Socket und keinen automatischen Update-Server. Das Signierwerkzeug tools/create_signed_update.py erwartet einen separat verwahrten privaten Schlüssel; dieser ist **nicht im Paket**. Der öffentliche Schlüssel ist Bestandteil der Basis.
+1. Laufenden Scan beenden und den data-Ordner bei gestopptem Projekt sichern.
+2. Einstellungen → Software-Updates → signiertes ZIP auswählen und bestätigen.
+3. Signatur, Dateiliste, Größen, SHA-256 und Python-Syntax werden geprüft. Danach Neustart und neue Anmeldung.
+4. Bei Problemen die vorherige Version wieder aktivieren. Ein Rollback setzt keine Fotovorgänge zurück.
 
-1.0 enthält kein altersbedingt inkompatibles Test-Update. Tests erzeugen temporäre Signierschlüssel ausschließlich im isolierten Testverzeichnis.
+## Update bauen (Entwicklung)
 
-Die neue Linie verwendet `active-release-neu-v1.json` und `releases-neu-v1/`. Ältere V3.x-Zeiger und Update-Dateien werden ignoriert.
+    python tools/web_update_bauen.py 2.0.1
+
+Das Paket entsteht in `../release/`. Der private Schlüssel liegt in `../Schluessel/`, außerhalb des Quellordners; er gehört in kein ZIP, Image oder Repository.
+
+Per Web-Update änderbar sind nur die in `update_manager.FILES` aufgeführten Dateien. Alles andere (Dockerfile, Bibliotheken, Quarantänedienst, Supervisor, Update-Manager) braucht ein neues Image.

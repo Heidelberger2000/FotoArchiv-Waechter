@@ -3,8 +3,6 @@ import hashlib
 import hmac
 import re
 import secrets
-import os
-import stat
 from pathlib import Path
 from core import connect
 
@@ -31,26 +29,10 @@ def verify(password,stored):
         return hmac.compare_digest(actual,bytes.fromhex(digest))
     except (ValueError,TypeError): return False
 
+# Fester Erstzugang admin/admin; die Anwendung verlangt beim ersten Anmelden ein neues Passwort.
+DEFAULT_PASSWORD="admin"
+# Nur noch zum Aufräumen von Dateien aus früheren Installationen.
 BOOTSTRAP_FILE="initial-admin-password.txt"
-
-def _bootstrap_secret(data):
-    path=Path(data)/BOOTSTRAP_FILE
-    try:
-        # A previous interrupted setup can safely reuse its still-private secret.
-        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
-    except FileNotFoundError:
-        secret=secrets.token_urlsafe(24)
-        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-        with os.fdopen(fd,"w",encoding="utf-8") as f:
-            f.write(secret+"\n");f.flush();os.fsync(f.fileno())
-        return secret
-    with os.fdopen(fd,"r",encoding="utf-8") as f:
-        info=os.fstat(f.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
-            raise RuntimeError("Initialpasswort-Datei hat unsichere Berechtigungen.")
-        secret=f.read(256).strip()
-        validate_password(secret)
-        return secret
 
 def clear_bootstrap(data):
     try:
@@ -69,13 +51,9 @@ def init_accounts(db,bootstrap_name="admin",bootstrap_password=None,must_change=
         user=c.execute("SELECT * FROM users WHERE username='admin'").fetchone()
         any_user=c.execute("SELECT id FROM users LIMIT 1").fetchone()
         if not any_user:
-            secret=bootstrap_password if bootstrap_password is not None else _bootstrap_secret(data)
+            secret=bootstrap_password if bootstrap_password is not None else DEFAULT_PASSWORD
             c.execute("INSERT INTO users(username,password,role,must_change) VALUES(?,?,'admin',?)",
                       (validate_name(bootstrap_name),password_hash(secret),int(must_change)))
-        elif bootstrap_password is None and user and user["must_change"] and verify("admin",user["password"]):
-            # Upgrade an unclaimed V3.0 default account; never change established passwords.
-            secret=_bootstrap_secret(data)
-            c.execute("UPDATE users SET password=?,revision=revision+1 WHERE id=?",(password_hash(secret),user["id"]))
         elif bootstrap_password is None and user and not user["must_change"]:
             clear_bootstrap(data)
 

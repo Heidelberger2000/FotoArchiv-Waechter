@@ -113,14 +113,18 @@ class NewProtocolTests(unittest.TestCase):
             set_meta(c,"base_3_1_activated","1")
             set_meta(c,"mode","quarantine")
             set_meta(c,"ready","1")
-        old=self.data/"active-release.json"
+        old=self.data/"active-release-single-v11.json"
         old.write_text('{"active":"3.1.1","previous":"3.1"}')
-        self.assertEqual(update_manager.select(self.data)[1],"1.0")
+        self.assertEqual(update_manager.select(self.data)[1],"2.0")
         self.assertIn("3.1.1",old.read_text())
+        old_v10=self.data/"active-release-neu-v1.json"
+        old_v10.write_text('{"active":"1.0.1","previous":"1.0"}')
+        self.assertEqual(update_manager.select(self.data)[1],"2.0")
+        self.assertIn("1.0.1",old_v10.read_text())
         with TestClient(create_app(self.photos,self.data)) as c:
             self.assertEqual(c.post("/api/login",headers=H,json={"username":"admin","password":PASSWORD}).status_code,200)
             self.assertFalse(c.get("/api/status").json()["ready"])
             self.assertFalse(c.get("/api/status").json()["allow_moves"])
         with connect(db) as c:
             self.assertEqual(meta(c,"mode"),"readonly")
-            self.assertEqual(meta(c,"neustart_1_0_initialized"),"1")
+            self.assertEqual(meta(c,"single_1_1_initialized"),"1")

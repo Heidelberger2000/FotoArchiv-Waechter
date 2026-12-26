@@ -11,26 +11,9 @@
 </head>
 <body>
   <main class="login-layout">
-    <section class="story" aria-labelledby="story-title">
-      <div class="brand">
-        <span class="brandmark" aria-hidden="true">F</span>
-        <span>FotoArchiv <strong>Wächter</strong></span>
-      </div>
-      <div class="story-art" aria-hidden="true">
-        <div class="frame rear"></div>
-        <div class="frame middle"></div>
-        <div class="frame front"><div class="landscape"><div class="sun"></div><div class="mountain distant"></div><div class="mountain near"></div><div class="lake"></div></div><div class="print-caption"><span></span><i></i><i></i></div></div>
-        <div class="compare"><div class="check">✓</div></div>
-      </div>
-      <div class="story-copy">
-        <h1 id="story-title">Deine Erinnerungen.<br><em>Dein Archiv.</em></h1>
-        <p>Identische Dateien und ähnliche Fotos finden, vergleichen und bewusst entscheiden.</p>
-      </div>
-    </section>
     <section class="login-side" aria-labelledby="form-title">
-      <div class="mobile-brand"><span class="brandmark" aria-hidden="true">F</span><span>FotoArchiv <strong>Wächter</strong></span></div>
+      <div class="brand"><span class="brandmark" aria-hidden="true">F</span><span>FotoArchiv <strong>Wächter</strong></span></div>
       <div class="login-content">
-        <div class="login-eyebrow"><span class="eyebrow-line"></span> Lokales Fotoarchiv <button type="button" class="login-theme" id="themeToggle" aria-label="Dunkelmodus" aria-pressed="false" title="Dunkelmodus">◐ Design</button></div>
         <h2 id="form-title">Willkommen zurück.</h2>
         <p class="subtitle">Melde dich an, um auf dein Fotoarchiv zuzugreifen.</p>
         <form id="loginForm" method="post" action="/api/login" autocomplete="on">
@@ -46,12 +29,13 @@
             </div>
           </div>
           <div class="login-error" id="loginError" role="alert" hidden></div>
-          <button type="submit" class="submit-button" id="loginSubmit"><span id="submitText">Anmelden</span><span aria-hidden="true">→</span></button>
+          <button type="submit" class="submit-button" id="loginSubmit"><span id="submitText">Anmelden</span></button>
         </form>
-        <div class="privacy"><span class="lock" aria-hidden="true"></span><p><strong>Dein Archiv bleibt privat.</strong><br>Die Analyse erfolgt lokal, ohne Cloud-Verarbeitung.</p></div>
-        <p class="setup-hint">Ersteinrichtung: Das individuelle Initialpasswort findest du im geschützten Datenordner deiner Installation.</p><noscript><p class="login-error">Bitte aktiviere JavaScript, um dich anzumelden.</p></noscript>
+        <div class="privacy"><p><strong>Dein Archiv bleibt privat.</strong><br>Die Analyse erfolgt lokal, ohne Cloud-Verarbeitung.</p></div>
+        <p class="setup-hint">Ersteinrichtung: Melde dich mit admin / admin an und vergib danach ein eigenes Passwort.</p><noscript><p class="login-error">Bitte aktiviere JavaScript, um dich anzumelden.</p></noscript>
       </div>
-      <footer>FotoArchiv Wächter · Version 1.0 · Release 21.12.2026<br>Entwicklung: Heidelberger2000 · © 2026</footer>
+      <div class="login-tools"><button type="button" class="login-theme" id="themeToggle" aria-label="Dunkelmodus" aria-pressed="false" title="Dunkelmodus">Hell / Dunkel</button></div>
+      <footer>FotoArchiv Wächter · Version 2.0 · Release 26.12.2026 · © 2026</footer>
     </section>
   </main>
 </body>

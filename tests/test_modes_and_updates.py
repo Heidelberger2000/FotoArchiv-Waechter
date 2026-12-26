@@ -28,7 +28,7 @@ class V3(unittest.TestCase):
         self.data=self.base/"data";self.data.mkdir()
         self.q=self.base/"Quarantine"
         self.c=TestClient(create_app(self.root,self.data))
-        self.bootstrap=(self.data/"initial-admin-password.txt").read_text().strip()
+        self.bootstrap="admin"
     def tearDown(self):
         self.c.close();self.temp.cleanup()
     def login(self,c,name="admin",password=None):
@@ -151,19 +151,19 @@ class V3(unittest.TestCase):
                 for f,b in files.items(): z.writestr(f,b+b"a" if tampered and f=="app.py" else b)
                 if extra:z.writestr("../escape",b"bad")
             return out.getvalue()
-        with self.assertRaises(ValueError):update_manager.install(self.data,bundle("1.0.1",tampered=True),pub)
-        with self.assertRaises(ValueError):update_manager.install(self.data,bundle("1.0.1",extra=True),pub)
-        self.assertEqual(update_manager.pointer(self.data)["active"],"1.0")
-        self.assertEqual(update_manager.install(self.data,bundle("1.0.1"),pub),"1.0.1")
-        installed=update_manager.verified_release(self.data,"1.0.1",pub)
-        self.assertEqual(installed.name,"1.0.1")
+        with self.assertRaises(ValueError):update_manager.install(self.data,bundle("2.0.1",tampered=True),pub)
+        with self.assertRaises(ValueError):update_manager.install(self.data,bundle("2.0.1",extra=True),pub)
+        self.assertEqual(update_manager.pointer(self.data)["active"],"2.0")
+        self.assertEqual(update_manager.install(self.data,bundle("2.0.1"),pub),"2.0.1")
+        installed=update_manager.verified_release(self.data,"2.0.1",pub)
+        self.assertEqual(installed.name,"2.0.1")
         # A local executable module outside the signed manifest must never be accepted.
         extra=installed/"core.py";extra.write_text("# unsigned test-only module")
-        with self.assertRaises(ValueError):update_manager.verified_release(self.data,"1.0.1",pub)
+        with self.assertRaises(ValueError):update_manager.verified_release(self.data,"2.0.1",pub)
         extra.unlink()
-        self.assertEqual(update_manager.verified_release(self.data,"1.0.1",pub).name,"1.0.1")
-        with self.assertRaises(ValueError):update_manager.install(self.data,bundle("1.0.1"),pub)
-        self.assertEqual(update_manager.rollback(self.data,pub),"1.0")
+        self.assertEqual(update_manager.verified_release(self.data,"2.0.1",pub).name,"2.0.1")
+        with self.assertRaises(ValueError):update_manager.install(self.data,bundle("2.0.1"),pub)
+        self.assertEqual(update_manager.rollback(self.data,pub),"2.0")
         self.assertFalse((self.base/"escape").exists())
 
 if __name__=="__main__":unittest.main()

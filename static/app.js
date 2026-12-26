@@ -3,7 +3,9 @@ const $=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat("de-DE");
 const el=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt!==undefined)a.textContent=txt;return a;};
 const show=(a,yes=true)=>a.classList.toggle("hidden",!yes);
-let tab="exact",page=1,status={},statusKey="",loading=0,viewSequence=0,searchTimer,toastTimer,dialogResolve=null,pollInFlight=null;
+const selection=new Map();
+let moving=false;
+let scanWasRunning=false,autoOpened=false,tab="exact",page=1,exactExtension="",status={},statusKey="",loading=0,viewSequence=0,searchTimer,toastTimer,dialogResolve=null,pollInFlight=null;
 const DATA_TABS=["exact","similar","quality","whatsapp"];
 const blurName={verdacht:"Unschärfeverdacht",weich:"Geringe Kantenschärfe",unauffaellig:"Unauffällig",unbestimmt:"Nicht beurteilbar"};
 const filters={
@@ -28,6 +30,7 @@ function empty(title,description){
   const card=el("div","empty card");
   card.append(el("div","empty-icon","◫"),el("h3","",title),el("p","",description));
   $("content").replaceChildren(card);
+  syncSelection();
 }
 function resetMetrics(){
   for(const key of ["metricFiles","metricExact","metricSimilar","metricSaving","metricExtraSaving","navExact","navSimilar","navQuality","navWhatsApp","navIssues"])$(key).textContent="–";
@@ -48,6 +51,8 @@ async function refreshSummary(){
   }catch{resetMetrics();}
 }
 async function poll(){
+  // Während einer Sammelverschiebung ändert sich die Generation mit jeder Datei.
+  if(moving)return;
   if(pollInFlight)return pollInFlight;
   pollInFlight=readStatus();
   try{return await pollInFlight;}finally{pollInFlight=null;}
@@ -58,6 +63,8 @@ async function readStatus(){
     const nextKey=JSON.stringify([s.ready,s.generation,s.mode,s.role,s.allow_moves,s.quarantine_ok]);
     const changed=nextKey!==statusKey;
     if(changed&&statusKey&&$("modal").open)$("modal").close();
+    // Neue Scanergebnisse oder kein Schreibzugriff: eine alte Auswahl ist ungültig.
+    if(status.generation!==s.generation||!s.ready||!s.allow_moves||!s.quarantine_ok)selection.clear();
     status=s;statusKey=nextKey;
     const paths=s.scan_targets||[];
     $("scanTargetLabel").textContent=paths.length===1&&!paths[0]?"Scanordner: Gesamtes Archiv":("Scanordner: "+paths.slice(0,3).join(", ")+(paths.length>3?" + "+(paths.length-3)+" weitere":""));
@@ -73,11 +80,16 @@ async function readStatus(){
     $("lastScan").textContent=s.last_scan?"Letzter vollständiger Scan: "+s.last_scan:"Noch kein vollständiger Scan";
     show($("adminLink"),s.role==="admin");
     $("releaseVersion").textContent="Version "+s.version;
+    syncSelection();
     $("start").disabled=s.running||!s.root_ok||!s.can_scan;
     $("stop").disabled=s.cancel_requested;
     show($("stop"),s.running&&s.can_scan);
     $("threshold").disabled=s.running||!s.can_scan;
     show($("download"),s.ready);
+    // Während eines Scans öffnen; danach nur schließen, was automatisch geöffnet wurde.
+    if(s.running&&!scanWasRunning&&!$("scanDetails").open){$("scanDetails").open=true;autoOpened=true;}
+    if(!s.running&&scanWasRunning&&autoOpened){$("scanDetails").open=false;autoOpened=false;}
+    scanWasRunning=!!s.running;
     show($("progressWrap"),s.running||s.phase!=="Bereit");
     $("phase").textContent=s.phase;
     $("progressText").textContent=s.total?fmt.format(s.done)+" / "+fmt.format(s.total):s.done?fmt.format(s.done)+" erfasst":"";
@@ -97,6 +109,7 @@ async function readStatus(){
     status={...status,allow_moves:false,quarantine_ok:false};
     statusKey="";
     for(const action of document.querySelectorAll(".member-actions .danger,.record .actions button"))action.disabled=true;
+    syncSelection();
     $("mode").textContent="Verbindung unterbrochen";
     $("mode").parentElement.classList.add("offline");
     $("start").disabled=true;
@@ -112,8 +125,9 @@ function modal(title,wide=false){
 }
 $("closeModal").onclick=()=>$("modal").close();
 $("modal").addEventListener("close",()=>{if(dialogResolve){dialogResolve(false);dialogResolve=null;}});
-function confirmAction(title,text,label){
+function confirmAction(title,text,label,extra=null){
   const b=modal(title);b.append(el("p","confirm-copy",text));
+  if(extra)b.append(extra);
   const a=el("div","dialog-actions"),no=el("button","secondary","Abbrechen"),yes=el("button","danger",label);
   a.append(no,yes);b.append(a);
   return new Promise(resolve=>{dialogResolve=resolve;no.onclick=()=>$("modal").close();yes.onclick=()=>{dialogResolve=null;$("modal").close();resolve(true);};});
@@ -125,11 +139,80 @@ function preview(member,returnTo=null){
   b.append(im,el("p","dialog-path",member.path));
   if(returnTo){const actions=el("div","dialog-actions compare-actions"),back=el("button","secondary","Zurück zum Bildvergleich");back.onclick=returnTo;actions.append(back);b.append(actions);}
 }
+const busy=()=>{if(moving)toast("Bitte warten, bis die ausgewählten Dateien verschoben sind.");return moving;};
+function fileList(items){
+  const list=el("ul","file-list");
+  for(const item of items){const row=el("li","",item.path);if(item.reason)row.append(el("small","",item.reason));list.append(row);}
+  return list;
+}
+function toggleSelection(g,m,on){
+  if(!on){selection.delete(m.id);return;}
+  if(g.generation!==status.generation){toast("Die Ansicht wird gerade aktualisiert. Bitte gleich erneut auswählen.");return;}
+  const keeper=g.members.find(x=>x.keeper);
+  // Nie zugleich eine Datei und die Referenz verschieben, auf die sich eine andere Auswahl stützt.
+  const chosen=[...selection.values()];
+  if(chosen.some(x=>x.keeperId===m.id)||(keeper&&selection.has(keeper.id))){toast("Nicht auswählbar: Die Datei oder ihre Behalten-Datei gehört schon anders zur Auswahl.");return;}
+  selection.set(m.id,{id:m.id,groupId:g.id,keeperId:keeper?keeper.id:null,path:m.path,size:m.size});
+}
+function syncSelection(){
+  const boxes=[...$("content").querySelectorAll(".select-box input")];
+  for(const box of boxes){
+    box.checked=selection.has(Number(box.dataset.file));box.disabled=moving;
+    box.closest(".member").classList.toggle("selected",box.checked);
+  }
+  for(const btn of $("content").querySelectorAll(".select-group")){
+    const own=[...btn.closest(".group").querySelectorAll(".select-box input")];
+    show(btn,own.length>0);btn.disabled=moving;
+    btn.textContent=own.length&&own.every(b=>b.checked)?"Gruppe abwählen":"Angezeigte auswählen";
+  }
+  const page=$("selectPage");
+  show(page,tab==="exact"&&boxes.length>0);page.disabled=moving;
+  const size=[...selection.values()].reduce((sum,x)=>sum+x.size,0);
+  show($("selectionBar"),moving||selection.size>0);
+  document.body.classList.toggle("has-selection",moving||selection.size>0);
+  if(!moving)$("selectionInfo").textContent=fmt.format(selection.size)+(selection.size===1?" Datei":" Dateien")+" ausgewählt · "+bytes(size);
+  $("clearSelection").disabled=moving;
+  $("moveSelected").disabled=moving||!selection.size||!status.allow_moves||!status.quarantine_ok;
+}
+function selectBoxes(boxes){
+  for(const box of boxes)if(!box.checked){box.checked=true;box.onchange();}
+}
+async function moveSelected(){
+  if(moving||!selection.size)return;
+  const items=[...selection.values()],generation=status.generation;
+  const count=items.length===1?"1 Datei":fmt.format(items.length)+" Dateien";
+  if(!await confirmAction(count+" in Quarantäne verschieben?","Die folgenden Dateien werden aus Synology Photos in den separaten Quarantäneordner verschoben. Alben und Freigaben können betroffen sein. Fehlbedienung oder eine später geleerte Quarantäne kann zu Datenverlust führen. Prüfe dein unabhängiges Backup und die Behalten-Dateien.",count+" verschieben",fileList(items)))return;
+  moving=true;
+  const failed=[];let done=0,inRow=0,current=generation;
+  try{
+    syncSelection();
+    if(pollInFlight)await pollInFlight;
+    $("start").disabled=true;
+    if(status.generation!==generation)throw Error("Scanergebnisse wurden aktualisiert. Es wurde nichts verschoben.");
+    for(const [index,item] of items.entries()){
+      if(inRow>=3){failed.push({path:item.path,reason:"Nicht versucht, nach drei Fehlern in Folge angehalten."});continue;}
+      $("selectionInfo").textContent="Verschiebe "+fmt.format(index+1)+" von "+fmt.format(items.length)+" …";
+      try{
+        const result=await request("/api/quarantine",{group_id:item.groupId,file_id:item.id,generation:current,confirm:true});
+        current=result.generation;done++;inRow=0;
+      }catch(e){failed.push({path:item.path,reason:e.message});inRow++;}
+    }
+  }catch(e){toast(e.message);}
+  finally{moving=false;selection.clear();syncSelection();}
+  await poll();await refreshSummary();await loadView();
+  const moved=fmt.format(done)+(done===1?" Datei":" Dateien")+" in Quarantäne verschoben.";
+  if(failed.length){
+    const b=modal("Nicht alle Dateien verschoben");
+    b.append(el("p","confirm-copy",moved+" Nicht verschoben: "+fmt.format(failed.length)+"."),fileList(failed));
+  }else if(done)toast(moved);
+}
 async function move(group,member){
+  if(busy())return;
   if(!await confirmAction("In Quarantäne verschieben?","Die Datei „"+member.path+"“ wird aus Synology Photos in den separaten Quarantäneordner verschoben. Alben und Freigaben können betroffen sein. Fehlbedienung oder eine später geleerte Quarantäne kann zu Datenverlust führen. Prüfe dein unabhängiges Backup und die Behalten-Datei.","Datei verschieben"))return;
   try{await request("/api/quarantine",{group_id:group.id,file_id:member.id,generation:group.generation,confirm:true});toast("Datei in Quarantäne verschoben.");await poll();await refreshSummary();await loadView();}catch(e){toast(e.message);await poll();}
 }
 async function restore(item){
+  if(busy())return;
   if(!await confirmAction("Datei wiederherstellen?","Die Datei wird nach „"+item.original+"“ zurückverschoben. Vorhandene Dateien werden nicht überschrieben. Anschließend ist ein neuer Scan nötig.","Wiederherstellen"))return;
   try{await request("/api/restore/"+item.id,{confirm:true});toast("Datei wiederhergestellt. Bitte neu scannen.");await poll();await loadView();}catch(e){toast(e.message);}
 }
@@ -213,13 +296,34 @@ async function comparePair(groupId,fileId,generation){
     body.append(actions);
   }catch(e){toast(e.message);}
 }
-function memberCard(g,m){
+const folderOf=p=>p.split("/").slice(0,-1).join("/")||"Hauptordner";
+// Nur Messwerte nennen, die vom behaltenen Foto abweichen.
+function differences(k,m){
+  const list=[];
+  for(const [label,format] of [
+    ["Aufnahme",x=>x.date_taken||"–"],["Größe",x=>bytes(x.size)],["Auflösung",resolution],["KI-Qualität",x=>score(x.ai_quality)],
+    ["Kantenschärfe",x=>number(x.sharp)],["Nicht geclippt",exposure],["EXIF-Felder",x=>number(x.exif_points)]
+  ]){
+    const own=format(m),kept=format(k);
+    if(own!==kept){const row=el("div","diff",label+" ");row.append(el("b","",own),el("span",""," statt "+kept));list.push(row);}
+  }
+  return list;
+}
+function memberCard(g,m,keeper=null){
   const card=el("article","member"+(m.keeper?" keeper":""));
   card.append(photoElement(m));
   const info=el("div","member-info"),filename=m.path.split("/").pop();
   const badge=g?(m.keeper?"✓ Behalten-Vorschlag":g.kind==="exact"?"Exakte Kopie":"pHash-Abstand: "+m.distance+" / 64 Bit"):(m.wa_hint?"WhatsApp-Hinweis":(blurName[m.blur_status]||"Datei"));
   if(g)info.append(el("span","pill",badge));
-  info.append(el("div","filename",filename),el("div","filepath",m.path),tags(m));
+  const folder=el("div","folder",folderOf(m.path));folder.title=m.path;
+  info.append(folder,el("div","filename",filename),tags(m));
+  if(g&&g.kind!=="exact"&&!m.keeper&&keeper){
+    const diff=differences(keeper,m),box=el("div","diffs");
+    if(diff.length)box.append(...diff);else box.textContent="Messwerte wie beim behaltenen Foto";
+    info.append(box);
+  }
+  if(!g)info.append(el("div","diffs","KI-Qualität "+score(m.ai_quality)+" · Kantenschärfe "+number(m.sharp)));
+  const details=el("details","card-details");details.append(el("summary","","Details"),el("div","filepath",m.path));
   const specs=el("div","specs");
   for(const [label,value] of [
     ["Größe",bytes(m.size)],["Auflösung",resolution(m)],["KI-Qualität",score(m.ai_quality)],["Behalten-Wert",score(m.score)],
@@ -227,9 +331,10 @@ function memberCard(g,m){
   ]){
     const n=el("div","",label);n.append(el("b","",value));specs.append(n);
   }
-  info.append(specs);
-  if(m.origin_hint)info.append(el("p","filepath",m.origin_hint));
-  if(m.date_taken)info.append(el("div","filepath","Aufnahme: "+m.date_taken));
+  details.append(specs);
+  if(m.origin_hint)details.append(el("p","filepath",m.origin_hint));
+  if(m.date_taken)details.append(el("div","filepath","Aufnahme: "+m.date_taken));
+  info.append(details);
   if(m.copy_hint)info.append(el("p","filepath",m.copy_hint));
   if(m.links>1)info.append(el("p","hint","Hardlink – keine automatische Verschiebung."));
   const actions=el("div","member-actions");
@@ -240,15 +345,35 @@ function memberCard(g,m){
     const btn=el("button","danger","In Quarantäne");btn.onclick=()=>move(g,m);actions.append(btn);
   }
   if(actions.children.length)info.append(actions);
-  card.append(info);return card;
+  card.append(info);
+  if(g&&canMove(m)){
+    const label=el("label","select-box"),box=el("input");
+    box.type="checkbox";box.dataset.file=m.id;box.checked=selection.has(m.id);
+    box.setAttribute("aria-label","Auswählen: "+filename);
+    box.onchange=()=>{toggleSelection(g,m,box.checked);syncSelection();};
+    label.append(box);card.classList.toggle("selected",box.checked);card.append(label);
+  }
+  return card;
 }
 function groupCard(g){
-  const section=el("section","group card"),head=el("div","group-head"),title=el("div"),name=g.kind==="exact"?"Identische Dateien":"Visuell ähnliche Fotos";
-  title.append(el("h3","",name+" · "+g.count+" Dateien"),el("p","group-sub",g.kind==="exact"?"Inhaltsgleichheit über SHA-256":"Alle Kandidaten wurden direkt mit der empfohlenen Referenz verglichen."));
-  head.append(title,el("span","group-tag",g.kind==="exact"?bytes(g.saving)+" potenziell frei":bytes(g.potential_saving)+" · nur nach Prüfung"));
-  const grid=el("div","member-grid");
-  for(const m of g.members)grid.append(memberCard(g,m));
-  section.append(head,grid);
+  const section=el("section","group card"),head=el("div","group-head"),title=el("div"),name=g.kind==="exact"?"Dateien":"ähnliche Fotos";
+  title.append(el("h3","",g.count+" "+name));
+  const side=el("div","group-side"),pick=el("button","secondary select-group","Angezeigte auswählen");
+  pick.type="button";
+  pick.onclick=()=>{
+    const boxes=[...section.querySelectorAll(".select-box input")];
+    if(boxes.every(b=>b.checked))for(const b of boxes){b.checked=false;b.onchange();}
+    else selectBoxes(boxes);
+  };
+  side.append(el("span","group-tag",g.kind==="exact"?bytes(g.saving)+" potenziell frei":bytes(g.potential_saving)+" · nur nach Prüfung"),pick);
+  head.append(title,side);
+  const keeper=g.members.find(m=>m.keeper)||null;
+  const versus=el("div","versus"),grid=el("div","member-grid");
+  if(keeper){const kept=el("div","kept");kept.append(memberCard(g,keeper,keeper));versus.append(kept);}
+  else versus.classList.add("no-keeper");
+  for(const m of g.members)if(m!==keeper)grid.append(memberCard(g,m,keeper));
+  versus.append(grid);
+  section.append(head,versus);
   let shown=g.members.length;
   if(shown<g.count){
     const bar=el("div","morebar"),button=el("button","secondary","Weitere Dateien anzeigen ("+(g.count-shown)+")");
@@ -256,8 +381,9 @@ function groupCard(g){
       button.disabled=true;
       try{
         const result=await request("/api/groups/"+g.id+"?offset="+shown+"&generation="+encodeURIComponent(g.generation));
-        for(const m of result.members)grid.append(memberCard(g,m));
+        for(const m of result.members)grid.append(memberCard(g,m,keeper));
         shown+=result.members.length;
+        syncSelection();
         if(shown>=result.count||!result.members.length)bar.remove();else button.textContent="Weitere Dateien anzeigen ("+(result.count-shown)+")";
       }catch(e){toast(e.message);}finally{button.disabled=false;}
     };
@@ -284,6 +410,7 @@ const views={
 function configureFilter(){
   const kind=filters[tab];
   show($("filterWrap"),!!kind);
+  show($("extensionWrap"),tab==="exact");
   if(kind){
     $("qualityFilter").replaceChildren();
     for(const [value,name] of kind){const option=el("option","",name);option.value=value;$("qualityFilter").append(option);}
@@ -292,9 +419,9 @@ function configureFilter(){
 async function loadView(){
   const key=++viewSequence,which=tab;loading=key;
   const v=views[which];
-  $("viewTitle").textContent=v[0];$("viewDescription").textContent=v[1];
+  $("viewTitle").textContent=v[0];$("viewDescription").textContent=v[1];$("viewSummary").textContent="";
   const groups=which==="exact"||which==="similar",review=which==="quality"||which==="whatsapp";
-  show($("search").parentElement,groups||review);show($("filterWrap"),review);show($("pagination"),false);
+  show($("search").parentElement,groups||review);show($("filterWrap"),review);show($("extensionWrap"),which==="exact");$("extensionFilter").disabled=!status.ready;show($("pagination"),false);
   const banner=$("banner");
   banner.textContent=which==="similar"?"Behalten ist eine Empfehlung aus KI-Qualität (wenn verfügbar), Auflösung, Kantenschärfe, EXIF und Belichtung. Ähnliche Fotos können eigenständige Erinnerungen sein.":
     which==="quality"?"Unschärfe kann gewollt sein. Die KI bewertet technische Bildqualität, nicht Motiv oder Erinnerungswert. Einzelbilder ohne Vergleichsgruppe werden hier nicht verschoben.":
@@ -306,15 +433,26 @@ async function loadView(){
   }
   try{
     const q=encodeURIComponent($("search").value);
-    const query=groups?"/api/groups?kind="+which+"&page="+page+"&q="+q:
+    const query=groups?"/api/groups?kind="+which+"&page="+page+"&q="+q+(which==="exact"?"&ext="+encodeURIComponent(exactExtension):""):
       review?"/api/quality?kind="+encodeURIComponent($("qualityFilter").value)+"&page="+page+"&q="+q:"/api/"+which+"?page="+page;
     const d=await request(query);
     if(key!==loading||which!==tab)return;
+    if(which==="exact"){
+      const selector=$("extensionFilter"),values=Array.isArray(d.extensions)?d.extensions:[];
+      // Keep selection when present; after a new scan remove stale choices and reload all.
+      if(exactExtension&&!values.includes(exactExtension)){exactExtension="";page=1;loading=0;return loadView();}
+      const all=el("option","","Alle Dateiendungen");all.value="";
+      selector.replaceChildren(all);
+      for(const value of values){const option=el("option","",value.toUpperCase());option.value=value;selector.append(option);}
+      selector.value=exactExtension;selector.disabled=false;
+    }
     const total=d.total,limit=groups?8:review?12:100,pages=Math.max(1,Math.ceil(total/limit));
     if(page>pages){page=pages;loading=0;return loadView();}
+    const saving=$("metricSaving").textContent;
+    $("viewSummary").textContent=total?fmt.format(total)+" "+(groups?"Gruppen":"Einträge")+(which==="exact"&&!exactExtension&&!$("search").value&&saving!=="–"?" · "+saving+" sparbar":""):"";
     if(!total){
       empty(groups?"Keine Gruppen gefunden":review?"Keine passenden Dateien":which==="moves"?"Quarantäne ist leer":"Keine Scan-Hinweise",
-            groups?"Ein anderer Suchpfad oder eine andere Ähnlichkeitseinstellung kann weitere Kandidaten finden.":
+            groups?(which==="exact"?"Wähle eine andere Dateiendung oder einen anderen Suchbegriff.":"Ein anderer Suchpfad oder eine andere Ähnlichkeitseinstellung kann weitere Kandidaten finden."):
              review?"Wähle einen anderen Filter oder Suchbegriff.":which==="moves"?"Es wurden noch keine Dateien verschoben.":"Es liegen keine protokollierten Auffälligkeiten vor.");
     }else if(groups){$("content").replaceChildren(...d.groups.map(groupCard));}
     else if(review){
@@ -326,6 +464,7 @@ async function loadView(){
       for(const item of d.items)list.append(which==="moves"?historyRecord(item):issueRecord(item));
       $("content").replaceChildren(list);
     }
+    syncSelection();
     show($("pagination"),pages>1);
     $("pageInfo").textContent="Seite "+page+" / "+pages+" · "+fmt.format(total)+" "+(groups?"Gruppen":"Einträge");
     $("prev").disabled=page===1;$("next").disabled=page>=pages;
@@ -333,9 +472,14 @@ async function loadView(){
 }
 for(const b of document.querySelectorAll(".nav"))b.onclick=()=>{
   for(const n of document.querySelectorAll(".nav")){n.classList.toggle("active",n===b);if(n===b)n.setAttribute("aria-current","page");else n.removeAttribute("aria-current");}
+  if(tab!==b.dataset.tab&&!moving)selection.clear();
   tab=b.dataset.tab;page=1;$("search").value="";configureFilter();loadView();
 };
+$("selectPage").onclick=()=>selectBoxes($("content").querySelectorAll(".select-box input"));
+$("clearSelection").onclick=()=>{selection.clear();syncSelection();};
+$("moveSelected").onclick=moveSelected;
 $("qualityFilter").onchange=()=>{page=1;loadView();};
+$("extensionFilter").onchange=()=>{exactExtension=$("extensionFilter").value;page=1;loadView();};
 $("navToggle").onclick=()=>{
   const collapsed=document.body.classList.toggle("nav-collapsed");
   $("navToggle").setAttribute("aria-expanded",String(!collapsed));

@@ -1,50 +1,35 @@
-# FotoArchiv Wächter 1.0 (Neuauflage)
+# FotoArchiv Wächter 2.0 – Ein-Container-Ausgabe
 
-**Entwicklung: Heidelberger2000 · © 2026 · Release 21.12.2026**  
-Source-Release für Synology DS1618+ · DSM 7 · Container Manager
+© 2026 · 26.12.2026  
+Synology DS1618+ / DSM 7 · Container Manager · lokale Weboberfläche
 
-## Schnellstart
+## Funktionen
 
-1. Alten Scan beenden und das alte Projekt stoppen. Alte Daten, Fotos und Quarantäne sichern und behalten.
-2. ZIP entpacken; den enthaltenen Ordner in die Docker-Freigabe übernehmen.
-3. Die Datei .env.example als .env kopieren und die eigene NAS-LAN-IP sowie den Home-Pfad eintragen. Das Archiv liegt im Unterordner Photos. Für eine Neuinstallation den leeren data-Ordner verwenden. Für die Übernahme der bisherigen Benutzer, Cache-Daten und Quarantäne-Historie siehe INSTALLATION.md – Daten nur bei gestoppten Projekten kopieren.
-4. Container Manager → Projekt → Erstellen → Name `fotoarchiv-waechter-neu-v10` → Projektordner und vorhandene `docker-compose.yml` auswählen → bauen und starten.
-5. http://DEINE-NAS-IP:5810 aufrufen. Bei einer Neuinstallation: Benutzername **admin**, zufälliges Initialpasswort aus `data/initial-admin-password.txt` lesen (nur über den vertrauenswürdigen DSM-/SSH-Zugang). Unmittelbar ein individuelles Passwort mit mindestens 12 Zeichen setzen.
-6. Einstellungen → Scanordner → gezielte Auswahl speichern → Scan starten.
+- Ein Docker-Container, zwei unprivilegierte Prozesse, eine Weboberfläche im Stil von Synology Photos.
+- Exakte und ähnliche Duplikate finden, Fotoqualität bewerten, Vergleiche und CSV-Export.
+- Dateien einzeln oder per Mehrfachauswahl in die Quarantäne verschieben und wiederherstellen.
+- Nur-Lese-Modus beim ersten Start und nach jedem Container-Neustart.
+- Benutzerrollen, Protokolle und signierte Software-Updates in der Weboberfläche.
 
-**Standardmäßig ist ausschließlich die schreibgeschützte Webanwendung installiert.** Die separate Docker-Konfiguration für den Quarantänedienst muss ausdrücklich eingerichtet werden; bis dahin sind alle Schreibaktionen gesperrt. Siehe INSTALLATION.md.
+## Installation
 
-## Neu in Version 1.0
+1. Alte Projekte (einschließlich alter Quarantänedienste) stoppen und Fotoarchiv + Datenbank unabhängig sichern. Neuen Projektordner verwenden.
+2. ZIP vollständig entpacken; Docker-Konfiguration und lokalen Pfad/IP überprüfen. Bei Migration Datenkopie wie in INSTALLATION.md übernehmen.
+3. Container Manager → Projekt → Erstellen → Name `fotoarchiv-waechter` → `docker-compose.yml` aus dem neuen Ordner auswählen und bauen/starten.
+4. Öffne http://192.168.1.100:5810. Bei frischer Installation mit Benutzer `admin` und Passwort `admin` anmelden und sofort ein eigenes Passwort setzen (wird erzwungen); bei Migration vorhandenes Konto verwenden.
+5. Als Administrator Einstellungen → Scanordner → Scan starten. Unter Identische Dateien die Dateiendung wählen.
+6. Nur bei geprüftem Backup in Einstellungen → Betriebsmodus → Quarantänemodus wechseln. Administratorkennwort und Backup-Bestätigung erforderlich. Nach Abschluss wieder auf Nur-Lese stellen.
 
-- Eigenständige neue Release-Linie, kein Update auf V3.x. Neue Container- und Image-Namen.
-- Synology-Protokoll: unbuffered Python, Standard-Logtreiber des Container Managers (bei vielen Synology-Systemen db), eigene Start-/Testmeldungen für STDOUT und STDERR sowie Lebenszeichen alle 60 Sekunden.
-- Unabhängige, private Protokolldateien mit Rotation und Administratoransicht unter Einstellungen → Protokoll; Filter, Download und Testmeldung.
-- Ganzzahlige CPU-Grenzen (CPU-Periode/Quote statt cpus: 2.5).
+## Sicherheit und Grenzen
 
-## Beibehaltene Funktionen
+Die Webanwendung hat einen schreibgeschützten Foto-Mount; der Worker verwendet einen zweiten, durch eine root-eigene Verzeichnissperre mit eigener Ergänzungsgruppe geschützten Schreibpfad. PID 1 und beide Prozesse laufen nach der Startphase ohne root und ohne effektive/erlaubte Linux-Capabilities. Der Start überprüft den RO-Mount inklusive Unter-Mounts, die Pfadtrennung, Identität, Gruppenzuordnung und Prozessschutz. Fehler sperren den Schreibzugriff bzw. verhindern einen unsicheren Webstart. Der Worker nimmt nur Anfragen über ein privates, anonymes Unix-Socketpaar entgegen. Er verwendet die bisherigen journalisierten atomaren Verschiebungen ohne Überschreiben und besitzt keine endgültige Löschfunktion.
 
-- Scan-Generationen verhindern, dass alte Browser-Bestätigungen nach Änderungen oder Neu-Scans eine andere Datei verschieben.
-- Individuelles Initialpasswort, das nach der Änderung entfernt wird; erzwungener Passwortwechsel und getrennte Anmeldeversuchslimits.
-- Sichtbare Scanordner und eindeutige Auswahl: ganzes Archiv oder ausgewählte Unterordner.
-- Abgesicherter Fallback bei defekten Update-Zeigern, neue ABI 100 für zukünftige signierte Updates.
-- Healthchecks, rotierende Anwendungslogs, reduzierte Start-Capabilities und Standardkonfiguration ohne Schreibdienst.
-- Überarbeitetes responsives Dashboard, einklappbare Navigation, größere Fotos, direkter Vergleich, Hell-/Dunkelmodus, klare Aktionszustände.
-- Bestehende SHA-256-, Ähnlichkeits-, BRISQUE-, EXIF-, WhatsApp-, Benutzerverwaltungs- und CSV-Funktionen bleiben erhalten.
+**Keine Gleichwertigkeit mit zwei getrennten Containern:** Prozesse teilen dieselbe NAS-UID, Datenbank, den privaten IPC-Kanal und Netzwerk-/PID-Namensräume. Die Webanwendung kann aufgrund gemeinsamer Anwendungsdaten und des IPC-Kanals bei einer vollständigen Kompromittierung den Worker missbrauchen; die Dateisystem-Sperre verhindert den direkten Zugriff über den vorgesehenen Schreibpfad, aber ist keine eigenständige Sicherheitsdomäne. Der Worker kann im eingebundenen DSM-Home schreiben, weil für atomare Umbenennung Photos und der bestehende Quarantäneordner einen gemeinsamen Mount benötigen. Es gibt keinen Docker-Socket, keinen privilegierten Container und keine Host-Admin-Funktionen. Ein Backup bleibt zwingend. Für maximale Isolation bleibt die bisherige Zwei-Container-Installation die strengere Option.
 
-## Protokoll prüfen
+HTTP nur im vertrauenswürdigen LAN, keine Portweiterleitung. Der Container-Build benötigt Internet. Kein Live-Docker-/DSM-Test in der Entwicklungsumgebung.
 
-Als Administrator in Einstellungen → Protokoll die Testmeldung senden. Die Referenz unter Container Manager → Container → Details → Protokoll des Containers `fotoarchiv-waechter-neu-v10` suchen. Falls DSM weiterhin leer bleibt, prüfe, ob der Container den Standard-Logtreiber des Synology-Daemons verwendet. Ältere Fassungen erzwangen json-file; bei Synology kann dies die DSM-Protokollanzeige verhindern. Die korrigierten Compose-Dateien überschreiben den Logtreiber nicht. Bestehende Container müssen nach der Änderung neu erstellt werden, nicht nur neu gestartet. Die Anwendung zeigt unabhängig davon ihre eigene Logdatei an. Diagnose mit Docker-CLI siehe INSTALLATION.md. Die DSM-Oberfläche selbst wurde nicht auf der NAS getestet.
-
-## Grenzen
-
-Die Webanwendung bindet Fotos ausschließlich lesend ein. Der **optionale** Offline-Quarantänedienst benötigt für atomare Umbenennungen einen gemeinsamen Dateisystem-Mount mit Photos und Quarantäne; deshalb bindet die optionale Konfiguration weiterhin das DSM-Home-Verzeichnis schreibbar ein. Im Nur-Lese-Standard läuft dieser Dienst nicht. Im Opt-in-Betrieb ist die Modus-Sperre serverseitig, keine dynamisch geänderte Docker-Mount-Berechtigung. Quarantäne ist kein unabhängiges Backup.
-
-Betrieb nur im vertrauenswürdigen LAN, **kein Portforwarding**. HTTP ist unverschlüsselt; für andere Netze ist eine abgesicherte HTTPS-/VPN-Lösung erforderlich. NAS-IP und Home-Pfad sind in der lokalen .env-Datei zwingend zu konfigurieren; keine persönlichen .env-Dateien veröffentlichen.
-
-Die Software ist als vollständiger Quellcode mit Docker-Build-Konfiguration, nicht als vorgebautes Image, enthalten. Der Build benötigt Internet für das Basisimage, Python-Abhängigkeiten und das BRISQUE-Modell. Die lokale Analyse verwendet keine Cloud.
-
-**Weitere Informationen:** INSTALLATION.md · BEDIENUNG.md · UPDATES.md · CHANGELOG.md · PRUEFBERICHT.md
+Weitere Informationen: INSTALLATION.md · BEDIENUNG.md · UPDATES.md · CHANGELOG.md
 
 ## Lizenz
 
-Der Projektquellcode steht unter der GNU General Public License v3.0 (GPL-3.0-only). Siehe LICENSE. Abhängigkeiten, Docker-Basisimage und das separat bezogene BRISQUE-Modell unterliegen ihren jeweiligen Lizenzen.
+GPL-3.0; siehe LICENSE. Drittanbieter-Abhängigkeiten unter ihren jeweiligen Lizenzen.
