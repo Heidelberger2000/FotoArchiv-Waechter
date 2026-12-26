@@ -14,7 +14,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout kommt mit dem SHA-256-Format dieses Repositorys nicht zurecht.
+      - name: Quellcode holen
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
       - name: Version lesen
         id: v
         run: |
