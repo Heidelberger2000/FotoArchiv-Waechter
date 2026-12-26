@@ -211,6 +211,32 @@ async function move(group,member){
   if(!await confirmAction("In Quarantäne verschieben?","Die Datei „"+member.path+"“ wird aus Synology Photos in den separaten Quarantäneordner verschoben. Alben und Freigaben können betroffen sein. Fehlbedienung oder eine später geleerte Quarantäne kann zu Datenverlust führen. Prüfe dein unabhängiges Backup und die Behalten-Datei.","Datei verschieben"))return;
   try{await request("/api/quarantine",{group_id:group.id,file_id:member.id,generation:group.generation,confirm:true});toast("Datei in Quarantäne verschoben.");await poll();await refreshSummary();await loadView();}catch(e){toast(e.message);await poll();}
 }
+async function deleteOne(item){
+  if(busy())return;
+  if(!await confirmAction("Datei endgültig löschen?","„"+item.original+"“ wird aus der Quarantäne gelöscht. Das lässt sich nicht rückgängig machen. Die Datei kann danach nicht wiederhergestellt werden.","Endgültig löschen"))return;
+  try{await request("/api/delete/"+item.id,{confirm:true});toast("Datei endgültig gelöscht.");await poll();await loadView();}catch(e){toast(e.message);await poll();}
+}
+async function emptyQuarantine(ids){
+  if(moving||busy())return;
+  const count=ids.length===1?"1 Datei":fmt.format(ids.length)+" Dateien";
+  if(!await confirmAction("Quarantäne leeren?",count+" in der Quarantäne werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Prüfe vorher dein unabhängiges Backup.",count+" endgültig löschen"))return;
+  moving=true;
+  let done=0,failed=0,inRow=0,reason="";
+  try{
+    for(const [index,id] of ids.entries()){
+      if(inRow>=3)break;
+      toast("Lösche "+fmt.format(index+1)+" von "+fmt.format(ids.length)+" …");
+      try{await request("/api/delete/"+id,{confirm:true});done++;inRow=0;}
+      catch(e){failed++;inRow++;reason=e.message;}
+    }
+  }finally{moving=false;}
+  await poll();await loadView();
+  const deleted=fmt.format(done)+(done===1?" Datei":" Dateien")+" endgültig gelöscht.";
+  if(done<ids.length){
+    const b=modal("Nicht alle Dateien gelöscht");
+    b.append(el("p","confirm-copy",deleted+" Nicht gelöscht: "+fmt.format(ids.length-done)+". Letzte Meldung: "+reason+(inRow>=3?" Nach drei Fehlern in Folge angehalten.":"")));
+  }else toast(deleted);
+}
 async function restore(item){
   if(busy())return;
   if(!await confirmAction("Datei wiederherstellen?","Die Datei wird nach „"+item.original+"“ zurückverschoben. Vorhandene Dateien werden nicht überschrieben. Anschließend ist ein neuer Scan nötig.","Wiederherstellen"))return;
@@ -392,10 +418,10 @@ function groupCard(g){
   return section;
 }
 function historyRecord(item){
-  const r=el("div","record"),a=el("div"),actions=el("div","actions"),labels={quarantined:"In Quarantäne",restored:"Wiederhergestellt",failed:"Nicht verschoben",pending:"Ausstehend",restore_pending:"Ausstehend",manual:"Manuell prüfen"};
+  const r=el("div","record"),a=el("div"),actions=el("div","actions"),labels={quarantined:"In Quarantäne",restored:"Wiederhergestellt",failed:"Nicht verschoben",pending:"Ausstehend",restore_pending:"Ausstehend",delete_pending:"Ausstehend",deleted:"Gelöscht",manual:"Manuell prüfen"};
   a.append(el("strong","",item.original),el("p","",item.created+" · "+item.destination));if(item.note)a.append(el("p","",item.note));
   actions.append(el("span","status-label",labels[item.state]||item.state));
-  if(item.state==="quarantined"&&status.allow_moves&&status.quarantine_ok){const btn=el("button","secondary","Wiederherstellen");btn.onclick=()=>restore(item);actions.append(btn);}
+  if(item.state==="quarantined"&&status.allow_moves&&status.quarantine_ok){const btn=el("button","secondary","Wiederherstellen");btn.onclick=()=>restore(item);const del=el("button","danger","Endgültig löschen");del.onclick=()=>deleteOne(item);actions.append(btn,del);}
   r.append(a,actions);return r;
 }
 function issueRecord(item){const r=el("div","record"),a=el("div");a.append(el("strong","",item.path),el("p","",item.reason));r.append(a);return r;}
@@ -404,7 +430,7 @@ const views={
   similar:["Ähnliche Fotos","Visuelle Kandidaten mit Behalten-Vorschlag. Auch unterschiedliche Fotos können ähnlich sein."],
   quality:["Bildqualität","Technische Bewertung aller analysierten Fotos. Unschärfe-Hinweise sind keine sicheren Fehlernachweise."],
   whatsapp:["WhatsApp-Hinweise","Dateinamen, Ordner und mögliche verkleinerte Kopien, die in ähnlichen Gruppen auffallen."],
-  moves:["Quarantäne","Verlauf kontrollierter, wiederherstellbarer Verschiebungen. Kein endgültiges Löschen."],
+  moves:["Quarantäne","Verschobene Dateien wiederherstellen oder endgültig löschen."],
   issues:["Scan-Hinweise","Dateien oder Verzeichnisse, die nicht vollständig ausgewertet werden konnten."]
 };
 function configureFilter(){
@@ -426,7 +452,7 @@ async function loadView(){
   banner.textContent=which==="similar"?"Behalten ist eine Empfehlung aus KI-Qualität (wenn verfügbar), Auflösung, Kantenschärfe, EXIF und Belichtung. Ähnliche Fotos können eigenständige Erinnerungen sein.":
     which==="quality"?"Unschärfe kann gewollt sein. Die KI bewertet technische Bildqualität, nicht Motiv oder Erinnerungswert. Einzelbilder ohne Vergleichsgruppe werden hier nicht verschoben.":
     which==="whatsapp"?"WhatsApp-Hinweise beruhen auf Pfad und Dateiname. Verkleinerte Kopien ohne Metadaten können auch aus anderen Quellen stammen.":
-    which==="moves"&&!status.allow_moves?"Verschieben und Wiederherstellen sind nur für Administratoren im Quarantänemodus möglich.":"";
+    which==="moves"&&!status.allow_moves?"Verschieben, Wiederherstellen und Löschen sind nur für Administratoren im Quarantänemodus möglich.":"";
   show(banner,!!banner.textContent);
   if((groups||review)&&!status.ready){
     empty(status.running?"Analyse läuft":"Bereit für einen Scan",status.running?"Die Ergebnisse erscheinen nach Abschluss.":"Starte die vollständige Analyse, um Fotoergebnisse zu erhalten.");loading=0;return;
@@ -463,6 +489,11 @@ async function loadView(){
       const list=el("div","card records");
       for(const item of d.items)list.append(which==="moves"?historyRecord(item):issueRecord(item));
       $("content").replaceChildren(list);
+      const ids=which==="moves"?d.quarantined||[]:[];
+      if(ids.length&&status.allow_moves&&status.quarantine_ok){
+        const bar=el("div","quarantine-toolbar"),btn=el("button","danger","Quarantäne leeren ("+fmt.format(ids.length)+")");
+        btn.onclick=()=>emptyQuarantine(ids);bar.append(btn);$("content").prepend(bar);
+      }
     }
     syncSelection();
     show($("pagination"),pages>1);

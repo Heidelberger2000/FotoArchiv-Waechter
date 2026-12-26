@@ -209,9 +209,9 @@ def terminate(children,timeout=STOP_TIMEOUT):
 
 def main():
     configure_logging()
-    LOG.info("FotoArchiv Wächter 2.0: START (STDOUT), Ein-Container-Betrieb.")
+    LOG.info("FotoArchiv Wächter 2.1: START (STDOUT), Ein-Container-Betrieb.")
     import sys
-    print("FotoArchiv Wächter 2.0: START (STDERR).",file=sys.stderr,flush=True)
+    print("FotoArchiv Wächter 2.1: START (STDERR).",file=sys.stderr,flush=True)
     if os.getuid()!=0:fail("Container-Startprozess benötigt seine begrenzten Startrechte.")
     verify_gate()
     uid,gid=identity()

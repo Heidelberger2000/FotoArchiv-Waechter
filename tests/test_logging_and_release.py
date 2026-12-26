@@ -115,11 +115,11 @@ class NewProtocolTests(unittest.TestCase):
             set_meta(c,"ready","1")
         old=self.data/"active-release-single-v11.json"
         old.write_text('{"active":"3.1.1","previous":"3.1"}')
-        self.assertEqual(update_manager.select(self.data)[1],"2.0")
+        self.assertEqual(update_manager.select(self.data)[1],"2.1")
         self.assertIn("3.1.1",old.read_text())
         old_v10=self.data/"active-release-neu-v1.json"
         old_v10.write_text('{"active":"1.0.1","previous":"1.0"}')
-        self.assertEqual(update_manager.select(self.data)[1],"2.0")
+        self.assertEqual(update_manager.select(self.data)[1],"2.1")
         self.assertIn("1.0.1",old_v10.read_text())
         with TestClient(create_app(self.photos,self.data)) as c:
             self.assertEqual(c.post("/api/login",headers=H,json={"username":"admin","password":PASSWORD}).status_code,200)

@@ -1,4 +1,4 @@
-# FotoArchiv Wächter 2.0 – Einrichtung auf Synology
+# FotoArchiv Wächter 2.1 – Einrichtung auf Synology
 
 © 2026 · 26.12.2026
 
@@ -42,11 +42,12 @@ Einstellungen → Scanordner wählen → Scan starten. Unter Identische Dateien 
 Erst nach unabhängigem, geprüftem Foto-Backup und erfolgreichem Scan.
 - Als Administrator Einstellungen → Betriebsmodus → Quarantänemodus.
 - Warnung prüfen, Backup ausdrücklich bestätigen und Administratorkennwort erneut eingeben.
-- Jede Verschiebung bestätigen; mehrere ausgewählte Dateien werden gemeinsam in einem Dialog bestätigt. Die Datei wird in den bisherigen Ordner `FotoArchiv-Quarantaene-V3` verschoben, nicht endgültig gelöscht oder überschrieben.
+- Jede Verschiebung bestätigen; mehrere ausgewählte Dateien werden gemeinsam in einem Dialog bestätigt. Die Datei wird in den bisherigen Ordner `FotoArchiv-Quarantaene-V3` verschoben, nicht überschrieben. Dort bleibt sie, bis sie wiederhergestellt oder ausdrücklich gelöscht wird.
+- Quarantäne → **Endgültig löschen** (einzeln) oder **Quarantäne leeren** (alle). Gelöschte Dateien lassen sich nicht wiederherstellen.
 - Quarantäne → Wiederherstellen; Originalordner und unveränderte Quarantänedatei müssen verfügbar sein. Nach Wiederherstellung neu scannen.
 - Nach Abschluss unter Betriebsmodus auf Nur-Lese stellen. Jeder Containerstart setzt den Modus auf Nur-Lese zurück. Bei fehlendem internen Dienst bleibt der Modus gesperrt.
 
-Die beiden Prozesse laufen im gleichen Container mit der NAS-UID. Nur der Worker hat eine zusätzliche Gruppe (60000), welche die root-eigene Verzeichnissperre zum Home-Schreibmount passieren kann. Der Webdienst sieht nur den RO-Mount und hat keine Zusatzgruppe. Schutzprüfung umfasst Linux-Capabilities, no-new-privileges, nicht-dumpbare Prozesse und Mountflags. Der Worker hat keinen öffentlich erreichbaren Netzwerk-Port; er teilt jedoch die Netzwerk-/PID-Namensräume und die Datenbank mit der Webanwendung. Dieser Prozessschutz ist weniger stark als separate Container. Bei vollständiger Kompromittierung des Webdienstes können gemeinsame Daten und der lokale IPC-Kanal missbraucht werden. Im Worker bleibt der gesamte gemeinsame Home-Mount schreibbar, auch im Nur-Lese-Modus der Anwendung. Keine dauerhafte Löschung implementiert. Wer eine physisch vollständig schreibgeschützte Installation benötigt, muss die ältere schreibgeschützte Ein-Container-Konfiguration (Version 1.0) nutzen.
+Die beiden Prozesse laufen im gleichen Container mit der NAS-UID. Nur der Worker hat eine zusätzliche Gruppe (60000), welche die root-eigene Verzeichnissperre zum Home-Schreibmount passieren kann. Der Webdienst sieht nur den RO-Mount und hat keine Zusatzgruppe. Schutzprüfung umfasst Linux-Capabilities, no-new-privileges, nicht-dumpbare Prozesse und Mountflags. Der Worker hat keinen öffentlich erreichbaren Netzwerk-Port; er teilt jedoch die Netzwerk-/PID-Namensräume und die Datenbank mit der Webanwendung. Dieser Prozessschutz ist weniger stark als separate Container. Bei vollständiger Kompromittierung des Webdienstes können gemeinsame Daten und der lokale IPC-Kanal missbraucht werden. Im Worker bleibt der gesamte gemeinsame Home-Mount schreibbar, auch im Nur-Lese-Modus der Anwendung. Dauerhaft gelöscht wird nur auf ausdrückliche Bestätigung und nur aus der Quarantäne. Wer eine physisch vollständig schreibgeschützte Installation benötigt, muss die ältere schreibgeschützte Ein-Container-Konfiguration (Version 1.0) nutzen.
 
 ## 5. Protokoll und Abnahme
 

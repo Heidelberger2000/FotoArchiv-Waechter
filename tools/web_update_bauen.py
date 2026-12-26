@@ -1,7 +1,7 @@
 """Signiertes Web-Update bauen (nur openssl, keine Python-Zusatzpakete).
 
 Aufruf:  python tools/web_update_bauen.py VERSION [ZIEL.zip]
-Die Version muss höher als die des Images sein, z. B. 2.0.1 oder 2.1.
+Die Version muss höher als die des Images sein, z. B. 2.1.1 oder 2.2.
 """
 import ast
 import hashlib

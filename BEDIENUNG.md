@@ -1,4 +1,4 @@
-# Bedienung – FotoArchiv Wächter 2.0
+# Bedienung – FotoArchiv Wächter 2.1
 
 © 2026 · Release 26.12.2026
 
@@ -11,7 +11,7 @@
 | Eigenes Passwort ändern | Ja | Ja | Ja |
 | Benutzer anlegen, sperren, Rollen, vorläufiges Passwort | Ja | Nein | Nein |
 | Scanordner, Modus, Updates, Protokoll | Ja | Nein | Nein |
-| Quarantäne, Wiederherstellung | Ja, bei aktivem Modus | Nein | Nein |
+| Quarantäne, Wiederherstellung, Löschen | Ja, bei aktivem Modus | Nein | Nein |
 
 Alle Konten lesen dieselben eingestellten Archivziele; keine privaten Ordner je Anwendungskonto. Neue Konten ändern ihr vorläufiges Passwort beim ersten Login. Rollen-/Passwortänderungen und Sperren beenden alte Sitzungen. Logins sind zeitlich begrenzt und Anmeldeversuche limitiert.
 
@@ -32,7 +32,7 @@ Einstellungen → Scanordner → Ordner öffnen → „Diesen Ordner auswählen�
 
 ## Warnung und Quarantäne
 
-Jeder Containerstart ist im Nur-Lese-Modus. Beide Dienste laufen in einem Container; der Quarantänemodus wird direkt in den Einstellungen aktiviert oder deaktiviert. Der zusätzliche Schreibmount liegt hinter einer Gruppensperre. Siehe INSTALLATION.md zu Sicherheitsgrenzen. Der Wechsel zu beiden Modi erfordert die erneute Passworteingabe des Administrators. Quarantäne ist nur nach ausdrücklich bestätigtem Backup und Datenverlustwarnung aktiv. Dateien werden erst nach Bestätigung atomar in den separaten Quarantäneordner verschoben (nie überschrieben oder endgültig gelöscht). Für mehrere Dateien zugleich die Kästchen auf den Fotos markieren (oder „Angezeigte auswählen“ je Gruppe bzw. „Alle angezeigten auswählen“ bei identischen Dateien) und unten „In Quarantäne verschieben“ wählen. Die Auswahl bleibt beim Blättern und Suchen erhalten; vor dem Verschieben werden alle gewählten Pfade angezeigt. Die Dateien werden nacheinander einzeln geprüft; nicht verschobene werden mit Grund aufgelistet. Wiederherstellung über Quarantäne → Wiederherstellen. Der ursprüngliche Ordner muss noch existieren, eine vorhandene Datei wird nicht überschrieben; danach neu scannen. Originalpfade werden protokolliert. Im Fall eines Abbruchs das Journal prüfen. Kein Ersatz für externes Backup.
+Jeder Containerstart ist im Nur-Lese-Modus. Beide Dienste laufen in einem Container; der Quarantänemodus wird direkt in den Einstellungen aktiviert oder deaktiviert. Der zusätzliche Schreibmount liegt hinter einer Gruppensperre. Siehe INSTALLATION.md zu Sicherheitsgrenzen. Der Wechsel zu beiden Modi erfordert die erneute Passworteingabe des Administrators. Quarantäne ist nur nach ausdrücklich bestätigtem Backup und Datenverlustwarnung aktiv. Dateien werden erst nach Bestätigung atomar in den separaten Quarantäneordner verschoben (nie überschrieben). Unter Quarantäne lassen sich Dateien endgültig löschen, einzeln oder über **Quarantäne leeren**. Das ist nicht umkehrbar. Für mehrere Dateien zugleich die Kästchen auf den Fotos markieren (oder „Angezeigte auswählen“ je Gruppe bzw. „Alle angezeigten auswählen“ bei identischen Dateien) und unten „In Quarantäne verschieben“ wählen. Die Auswahl bleibt beim Blättern und Suchen erhalten; vor dem Verschieben werden alle gewählten Pfade angezeigt. Die Dateien werden nacheinander einzeln geprüft; nicht verschobene werden mit Grund aufgelistet. Wiederherstellung über Quarantäne → Wiederherstellen. Der ursprüngliche Ordner muss noch existieren, eine vorhandene Datei wird nicht überschrieben; danach neu scannen. Originalpfade werden protokolliert. Im Fall eines Abbruchs das Journal prüfen. Kein Ersatz für externes Backup.
 
 ## Protokoll
 

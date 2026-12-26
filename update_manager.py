@@ -13,8 +13,8 @@ from pathlib import Path
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from cryptography.exceptions import InvalidSignature
 
-BASE_VERSION="2.0"
-ABI=200
+BASE_VERSION="2.1"
+ABI=210
 MAX_BYTES=12*1024*1024
 BASE=Path(__file__).resolve().parent
 PUBLIC_KEY=BASE/"update_public.pem"

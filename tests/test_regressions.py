@@ -96,8 +96,8 @@ class RegressionTests(unittest.TestCase):
     def test_corrupted_and_old_pointer_fallback(self):
         for pointer in ("{",json.dumps({"active":"0.9","previous":"0.8"}), "[]"):
             (self.data/"active-release.json").write_text(pointer)
-            self.assertEqual(update_manager.select(self.data)[1],"2.0")
-            self.assertEqual(update_manager.pointer(self.data)["active"],"2.0")
+            self.assertEqual(update_manager.select(self.data)[1],"2.1")
+            self.assertEqual(update_manager.pointer(self.data)["active"],"2.1")
         self.assertEqual(len(list(self.data.glob("active-release.archived-*.json"))),3)
     def test_login_limit_is_per_account(self):
         c=self.client();self.login(c,"foto",PASSWORD)

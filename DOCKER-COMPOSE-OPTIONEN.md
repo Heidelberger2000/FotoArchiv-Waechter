@@ -1,6 +1,6 @@
 # docker-compose.yml – alle Optionen
 
-Gilt für FotoArchiv Wächter 2.0 im Ein-Container-Betrieb. Die Angaben zu Umgebungsvariablen und festen Pfaden stammen aus dem Programmcode.
+Gilt für FotoArchiv Wächter 2.1 im Ein-Container-Betrieb. Die Angaben zu Umgebungsvariablen und festen Pfaden stammen aus dem Programmcode.
 
 Kennzeichnung:
 
@@ -13,7 +13,7 @@ Kennzeichnung:
 | Option | Vorgabe | Status | Bedeutung und Möglichkeiten |
 |---|---|---|---|
 | `build` | `.` | frei | Ordner mit dem `Dockerfile`. Bei importiertem Image kann die Zeile entfallen, dann wird nie neu gebaut. |
-| `image` | `fotoarchiv-waechter:2.0` | frei | Name und Tag des Images. Muss beim Import zum Namen in der `.tar` passen. |
+| `image` | `fotoarchiv-waechter:2.1` | frei | Name und Tag des Images. Muss beim Import zum Namen in der `.tar` passen. |
 | `container_name` | `fotoarchiv-waechter` | frei | Name im Container Manager. Muss auf der NAS eindeutig sein. |
 | `restart` | `unless-stopped` | frei | `no`, `always`, `on-failure[:n]`, `unless-stopped`. Signierte Updates starten die Anwendung neu; mit `no` bleibt sie danach stehen. |
 | `stop_grace_period` | `60s` | frei, nicht unter `60s` | Zeit zum sauberen Beenden. Die Anwendung wartet intern bis zu 45 s auf ihre Prozesse. |
@@ -141,7 +141,7 @@ Schwächere Zuteilung (4 GB, 2 Kerne):
 Importiertes Image verwenden: die Zeile `build: .` löschen, `image:` stehen lassen.
 
 ```yaml
-    image: fotoarchiv-waechter:2.0
+    image: fotoarchiv-waechter:2.1
 ```
 
 Nach jeder Änderung das Projekt im Container Manager neu erstellen. Ein bloßer Neustart übernimmt sie nicht.

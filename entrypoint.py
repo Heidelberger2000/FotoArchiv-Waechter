@@ -18,9 +18,9 @@ def abort(message):
 def main():
     configure_logging()
     worker_mode=len(sys.argv)>1 and sys.argv[1]=="quarantine"
-    LOG.info("FotoArchiv Wächter 2.0: START (STDOUT); Dienst=%s",
+    LOG.info("FotoArchiv Wächter 2.1: START (STDOUT); Dienst=%s",
              "Quarantäne" if worker_mode else "Web/Scan")
-    print("FotoArchiv Wächter 2.0: START (STDERR).",file=sys.stderr,flush=True)
+    print("FotoArchiv Wächter 2.1: START (STDERR).",file=sys.stderr,flush=True)
     root=Path(os.environ.get("PHOTO_ROOT","/photos"))
     data=Path(os.environ.get("DATA_ROOT","/data"))
     # The worker may not traverse a private DSM home before dropping privileges.
@@ -51,7 +51,7 @@ def run_service(worker_mode,root,data,quarantine=None,before_web_start=None,on_w
     data.chmod(0o700)
     from protocol import enable_file_logging
     enable_file_logging(data,"quarantine" if worker_mode else "web")
-    LOG.info("FotoArchiv Wächter 2.0: Initialisierung.")
+    LOG.info("FotoArchiv Wächter 2.1: Initialisierung.")
     if not root.is_dir() or not os.access(root,os.R_OK|os.X_OK):
         abort("Fotoordner ist nicht lesbar. Bitte DSM-Rechte oder RUN_UID/RUN_GID prüfen.")
     LOG.info("FotoArchiv läuft als UID=%s, GID=%s (kein root); Fotoordner erreichbar.",os.getuid(),os.getgid())

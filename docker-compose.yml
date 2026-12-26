@@ -1,8 +1,8 @@
-# FotoArchiv Wächter 2.0: ein Container, zwei unprivilegierte Prozesse.
+# FotoArchiv Wächter 2.1: ein Container, zwei unprivilegierte Prozesse.
 services:
   fotoarchiv:
     build: .
-    image: fotoarchiv-waechter:2.0
+    image: fotoarchiv-waechter:2.1
     container_name: fotoarchiv-waechter
     restart: unless-stopped
     stop_grace_period: 60s

@@ -38,10 +38,10 @@ Im Ordner `data` speichert das Programm Konten und Einstellungen.
 
 ```yaml
 # Fertiges Image aus der Registry: diese Datei genügt, kein Quellcode nötig.
-# FotoArchiv Wächter 2.0: ein Container, zwei unprivilegierte Prozesse.
+# FotoArchiv Wächter 2.1: ein Container, zwei unprivilegierte Prozesse.
 services:
   fotoarchiv:
-    image: ghcr.io/heidelberger2000/fotoarchiv-waechter:2.0
+    image: ghcr.io/heidelberger2000/fotoarchiv-waechter:2.1
     container_name: fotoarchiv-waechter
     restart: unless-stopped
     stop_grace_period: 60s
@@ -111,6 +111,16 @@ Wenn du doppelte Dateien aussortieren willst:
 2. **Einstellungen → Betriebsmodus → Quarantänemodus** wählen und bestätigen.
 3. Dateien auswählen und in die Quarantäne verschieben. Sie werden **nicht gelöscht** und lassen sich wiederherstellen.
 4. Danach wieder auf **Nur-Lese** stellen.
+
+### Quarantäne leeren
+
+Die Dateien in der Quarantäne belegen weiterhin Speicherplatz. Wenn du sicher bist, dass du sie nicht mehr brauchst:
+
+1. Quarantänemodus einschalten.
+2. Links **Quarantäne** öffnen.
+3. Bei einer Datei **Endgültig löschen** wählen, oder oben **Quarantäne leeren** für alle.
+
+**Gelöschte Dateien sind weg** und lassen sich nicht wiederherstellen. Hat deine NAS Snapshots oder eine Sicherung, liegen sie dort noch.
 
 ## Neue Version einspielen
 

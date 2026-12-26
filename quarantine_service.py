@@ -8,14 +8,14 @@ import signal
 import threading
 from pathlib import Path
 from core import connect,init_db,meta
-from mutations import validate_roots,move_item,restore_item,recover_pending
+from mutations import validate_roots,move_item,restore_item,delete_item,recover_pending
 
 SOCKET_NAME="quarantine.sock"
 LOG=logging.getLogger("fotoarchiv.quarantine")
 
 def dispatch(db,root,quarantine,req):
     action=req.get("action")
-    descriptions={"prepare":"Vorbereitung","move":"Verschiebung","restore":"Wiederherstellung"}
+    descriptions={"prepare":"Vorbereitung","move":"Verschiebung","restore":"Wiederherstellung","delete":"Endgültiges Löschen"}
     if isinstance(action,str) and action in descriptions:
         name=descriptions[action]
         LOG.info("Quarantäne: %s gestartet.",name)
@@ -50,6 +50,9 @@ def _dispatch(db,root,quarantine,req):
         return {"ok":True,"id":move_item(db,root,quarantine,int(req["group_id"]),int(req["file_id"]),req.get("generation"))}
     if action=="restore":
         restore_item(db,root,quarantine,str(req["id"]))
+        return {"ok":True}
+    if action=="delete":
+        delete_item(db,root,quarantine,str(req["id"]))
         return {"ok":True}
     raise ValueError("Unzulässige Aktion.")
 

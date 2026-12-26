@@ -1,6 +1,6 @@
 # Software-Updates in der Weboberfläche
 
-Die Containerbasis 2.0 hat **ABI 200**. Sie nimmt nur Updates an, die für diese ABI gebaut, mit dem zum Image gehörenden Ed25519-Schlüssel signiert und neuer als die aktive Version sind.
+Die Containerbasis 2.1 hat **ABI 210**. Sie nimmt nur Updates an, die für diese ABI gebaut, mit dem zum Image gehörenden Ed25519-Schlüssel signiert und neuer als die aktive Version sind.
 
 ## Update einspielen
 
@@ -11,7 +11,7 @@ Die Containerbasis 2.0 hat **ABI 200**. Sie nimmt nur Updates an, die für diese
 
 ## Update bauen (Entwicklung)
 
-    python tools/web_update_bauen.py 2.0.1
+    python tools/web_update_bauen.py 2.1.1
 
 Das Paket entsteht in `../release/`. Der private Schlüssel liegt in `../Schluessel/`, außerhalb des Quellordners; er gehört in kein ZIP, Image oder Repository.
 

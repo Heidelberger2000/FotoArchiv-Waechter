@@ -1,5 +1,6 @@
 """Opt-in quarantine: atomic no-overwrite rename, with persistent journal.
-Both roots must be within one filesystem mount. No permanent deletion endpoint.
+Both roots must be within one filesystem mount. Permanent deletion is possible only for
+journalled, unchanged files inside the quarantine, one entry per request.
 """
 import ctypes
 import errno
@@ -138,6 +139,41 @@ def restore_item(db,root,quarantine,ident):
         try: src.parent.rmdir()
         except OSError: pass
 
+def delete_item(db,root,quarantine,ident):
+    """Permanently delete exactly one journalled quarantine file. Never touches the photo root."""
+    validate_roots(root,quarantine)
+    with connect(db) as c:
+        row=c.execute("SELECT * FROM moves WHERE id=? AND state='quarantined'",(ident,)).fetchone()
+        if not row: raise ValueError("Kein löschbarer Quarantäne-Eintrag.")
+        def target():
+            rel=clean_relative(row["destination"])
+            if len(rel.parts)!=2 or rel.parts[0]!=row["id"]:
+                raise ValueError("Unerwarteter Quarantänepfad. Bitte manuell prüfen.")
+            path,s=safe_file(quarantine,row["destination"])
+            if list(fingerprint(s))!=json.loads(row["fingerprint"]):
+                raise ValueError("Quarantänedatei wurde verändert. Bitte manuell prüfen.")
+            return path
+        target()
+        c.execute("UPDATE moves SET state='delete_pending' WHERE id=?",(ident,))
+        c.commit()
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            if meta(c,"mode","readonly")!="quarantine":
+                raise ValueError("Nur-Lese-Modus.")
+            path=target()
+            path.unlink()
+        except Exception:
+            c.execute("UPDATE moves SET state='quarantined' WHERE id=?",(ident,))
+            c.commit()
+            raise
+        c.execute("UPDATE moves SET state='deleted',note=? WHERE id=?",
+                  ("Endgültig gelöscht am "+time.strftime("%Y-%m-%d %H:%M:%S"),ident))
+        c.commit()
+        try:
+            (path.parent/"original-path.json").unlink()
+            path.parent.rmdir()
+        except OSError: pass
+
 def recover_pending(db,root,quarantine):
     """Recover interrupted journal state only if inode/device/size/mtime identify the moved file.
     Ambiguous cases remain visible for manual resolution; no automated move.
@@ -145,7 +181,7 @@ def recover_pending(db,root,quarantine):
     if not quarantine or not quarantine.is_dir():
         return
     with connect(db) as c:
-        rows=c.execute("SELECT * FROM moves WHERE state IN ('pending','restore_pending')").fetchall()
+        rows=c.execute("SELECT * FROM moves WHERE state IN ('pending','restore_pending','delete_pending')").fetchall()
         for row in rows:
             expected=json.loads(row["fingerprint"])
             def check(base,rel):
@@ -155,6 +191,13 @@ def recover_pending(db,root,quarantine):
                     return f if f[:2]==expected[:2] and f[3:]==expected[3:] else None
                 except (OSError,ValueError):
                     return None
+            if row["state"]=="delete_pending":
+                # Only a missing file counts as deleted; anything else stays visible.
+                if os.path.lexists(quarantine/row["destination"]):
+                    c.execute("UPDATE moves SET state='quarantined',note='Löschen unterbrochen' WHERE id=?",(row["id"],))
+                else:
+                    c.execute("UPDATE moves SET state='deleted',note='Nach Neustart erkannt' WHERE id=?",(row["id"],))
+                continue
             original=check(root,row["original"])
             moved=check(quarantine,row["destination"])
             if moved and not original:

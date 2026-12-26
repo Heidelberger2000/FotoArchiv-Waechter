@@ -1,5 +1,11 @@
 # FotoArchiv Wächter – Änderungen
 
+## 2.1 · 26.12.2026
+
+- Dateien in der Quarantäne können endgültig gelöscht werden, einzeln oder alle auf einmal („Quarantäne leeren“).
+- Nur im Quarantänemodus und nur für Administratoren. Gelöscht wird ausschließlich, was die Anwendung selbst verschoben hat und was seitdem unverändert ist.
+- Neue Containerbasis (ABI 210): einmalig ist ein neues Image nötig.
+
 ## 2.0 · 26.12.2026
 
 Neue Grundversion, Ausgangspunkt der weiteren Entwicklung. Funktionsumfang wie 1.2.

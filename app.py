@@ -27,7 +27,7 @@ import update_manager
 import protocol
 
 STATIC=Path(__file__).parent/"static"
-APP_VERSION=os.environ.get("FOTO_ACTIVE_VERSION","2.0")
+APP_VERSION=os.environ.get("FOTO_ACTIVE_VERSION","2.1")
 LOG=logging.getLogger("fotoarchiv.web")
 SCAN_LOG_INTERVAL=30.0
 HEARTBEAT_INTERVAL=60.0
@@ -242,7 +242,7 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
         public=public_asset or public_login or (path=="/healthz" and method=="GET")
         authorized=authenticated(request)
         request.state.user=authorized
-        admin_path=path=="/admin" or path.startswith("/api/admin/") or path=="/api/quarantine" or path.startswith("/api/restore/")
+        admin_path=path=="/admin" or path.startswith("/api/admin/") or path=="/api/quarantine" or path.startswith("/api/restore/") or path.startswith("/api/delete/")
         change_allowed=path in {"/account","/api/me","/api/password","/api/logout","/login","/api/login",
                                "/static/admin.css","/static/admin.js","/static/style.css","/static/login.css","/static/login.js","/static/theme.js"}
         if not (authorized or public):
@@ -771,7 +771,8 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
     def history(page:int=Query(1,ge=1)):
         with connect(db) as c:
             rows=c.execute("SELECT id,original,destination,state,created,note FROM moves ORDER BY created DESC,id LIMIT 100 OFFSET ?",((page-1)*100,)).fetchall()
-            return {"total":c.execute("SELECT COUNT(*) FROM moves").fetchone()[0],"items":[dict(r) for r in rows]}
+            ids=[r[0] for r in c.execute("SELECT id FROM moves WHERE state='quarantined' ORDER BY created,id")]
+            return {"total":c.execute("SELECT COUNT(*) FROM moves").fetchone()[0],"items":[dict(r) for r in rows],"quarantined":ids}
     @app.post("/api/quarantine")
     def quarantine_action(opts:MoveOptions):
         if mode()!="quarantine": raise HTTPException(403,"Nur-Lese-Modus.")
@@ -788,6 +789,19 @@ def create_app(root=None,data=None,password=None,quarantine=None,allow_moves=Non
             return result
         except (ValueError,OSError,RuntimeError) as e:
             LOG.warning("Quarantäneverschiebung abgelehnt/fehlgeschlagen; Fehlerklasse=%s.",type(e).__name__)
+            raise HTTPException(409,str(e))
+        finally: operation.release()
+    @app.post("/api/delete/{ident}")
+    def delete_action(ident:str,opts:Confirm):
+        if mode()!="quarantine": raise HTTPException(403,"Nur-Lese-Modus.")
+        if not opts.confirm: raise HTTPException(400,"Bestätigung erforderlich.")
+        if not operation.acquire(blocking=False): raise HTTPException(409,"Ein Vorgang läuft bereits.")
+        try:
+            worker("delete",id=ident)
+            LOG.info("Datei aus der Quarantäne endgültig gelöscht.")
+            return {"ok":True}
+        except (ValueError,OSError,RuntimeError) as e:
+            LOG.warning("Löschen abgelehnt/fehlgeschlagen; Fehlerklasse=%s.",type(e).__name__)
             raise HTTPException(409,str(e))
         finally: operation.release()
     @app.post("/api/restore/{ident}")
