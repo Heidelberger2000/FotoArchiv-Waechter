@@ -38,10 +38,11 @@ Im Ordner `data` speichert das Programm Konten und Einstellungen.
 
 ```yaml
 # Fertiges Image aus der Registry: diese Datei genügt, kein Quellcode nötig.
-# FotoArchiv Wächter 2.1: ein Container, zwei unprivilegierte Prozesse.
+# FotoArchiv Wächter: ein Container, zwei unprivilegierte Prozesse.
 services:
   fotoarchiv:
-    image: ghcr.io/heidelberger2000/fotoarchiv-waechter:2.1
+    image: ghcr.io/heidelberger2000/fotoarchiv-waechter:latest
+    pull_policy: always   # beim Erstellen immer das neueste Image laden
     container_name: fotoarchiv-waechter
     restart: unless-stopped
     stop_grace_period: 60s
@@ -125,7 +126,9 @@ Die Dateien in der Quarantäne belegen weiterhin Speicherplatz. Wenn du sicher b
 ## Neue Version einspielen
 
 - **Kleine Updates:** Einstellungen → Software-Updates → Update-Datei auswählen.
-- **Neues Programm-Paket:** Container Manager → Projekt → `fotoarchiv-waechter` → stoppen → in der Konfiguration bei `image:` die Versionsnummer am Ende ändern → Projekt neu erstellen. Der Ordner `data` bleibt erhalten.
+- **Neues Programm-Paket:** Container Manager → Projekt → `fotoarchiv-waechter` → stoppen → Aktion **Erstellen** (neu bauen). Durch `latest` holt die NAS dabei die neueste Version. Der Ordner `data` bleibt erhalten.
+- **Welche Version läuft?** Sie steht unten auf der Seite.
+- **Lieber bei einer festen Version bleiben?** Ersetze `latest` durch eine Nummer, zum Beispiel `2.1`, und lösche die Zeile `pull_policy`. Alle Versionen stehen unter [Releases](https://github.com/Heidelberger2000/FotoArchiv-Waechter/releases).
 
 ## Wenn etwas nicht klappt
 

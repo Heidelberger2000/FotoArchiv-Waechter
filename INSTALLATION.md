@@ -10,7 +10,7 @@ Ohne ZIP und ohne Build. Die NAS lädt das Image selbst herunter.
 2. Container Manager → Projekt → Erstellen → Projektordner wählen → Quelle „docker-compose.yml erstellen“.
 3. Den Inhalt von [docker-compose.synology.yml](docker-compose.synology.yml) einfügen, Pfade und NAS-IP anpassen, Projekt starten.
 
-Neue Version: die Versionsnummer in der Zeile `image:` ändern und das Projekt neu erstellen. Der Ordner `data` bleibt erhalten.
+Neue Version: Projekt stoppen und neu erstellen. Die Datei verwendet `latest` und lädt dabei das neueste Image. Für eine feste Version `latest` durch die Nummer ersetzen und `pull_policy` löschen. Der Ordner `data` bleibt erhalten.
 
 ## 1. Vorbereitung und sichere Übernahme
 

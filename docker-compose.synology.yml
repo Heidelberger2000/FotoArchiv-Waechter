@@ -1,8 +1,9 @@
 # Fertiges Image aus der Registry: diese Datei genügt, kein Quellcode nötig.
-# FotoArchiv Wächter 2.1: ein Container, zwei unprivilegierte Prozesse.
+# FotoArchiv Wächter: ein Container, zwei unprivilegierte Prozesse.
 services:
   fotoarchiv:
-    image: ghcr.io/heidelberger2000/fotoarchiv-waechter:2.1
+    image: ghcr.io/heidelberger2000/fotoarchiv-waechter:latest
+    pull_policy: always   # beim Erstellen immer das neueste Image laden
     container_name: fotoarchiv-waechter
     restart: unless-stopped
     stop_grace_period: 60s
